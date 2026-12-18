@@ -1,6 +1,6 @@
 # Earnings jump vs. normal-day volatility
 
-[![tests](https://github.com/GITHUB_USERNAME/earnings-jump/actions/workflows/tests.yml/badge.svg)](https://github.com/GITHUB_USERNAME/earnings-jump/actions/workflows/tests.yml)
+[![tests](https://github.com/kanishkraghuvanshi1-rgb/earnings-jump/actions/workflows/tests.yml/badge.svg)](https://github.com/kanishkraghuvanshi1-rgb/earnings-jump/actions/workflows/tests.yml)
 [![python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
