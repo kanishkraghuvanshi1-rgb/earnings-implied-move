@@ -6,14 +6,12 @@
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 
 Before a company reports, the options market is already quoting a price on how
-far the stock is going to move. This project forms a view on whether that price
-looks too cheap, too expensive, or about right — written down before the print,
-then checked against what actually happened.
+far the stock is going to move. Judging whether that price is fair needs a
+reference point: how far the stock actually tends to move when it reports.
 
-The evidence behind each view is a study of 186 earnings reports from six
-mega-cap tech names between 2019 and 2026, measuring how far each one really
-moved compared to an ordinary trading day. That study is finished and is below.
-The pieces that turn it into a view are being built.
+This measures that, across 186 earnings reports from six mega-cap tech names
+between 2019 and 2026. The short answer is about 2.3 times a normal trading
+day, and for these names it has not been getting smaller.
 
 ## Why this matters for trading
 
@@ -30,7 +28,7 @@ and the stock re-prices in one jump. The typical print in this sample moved the
 stock **2.3 times** a normal day. The average was **2.7 times**, and the biggest
 was 14 times.
 
-Three things fall out of that and feed into the view:
+Three things fall out of that:
 
 - **A normal-day volatility number underprices the earnings day.** Anything that
   quotes risk off trailing volatility — a position limit, a stop, a margin
@@ -44,25 +42,7 @@ Three things fall out of that and feed into the view:
   normal day and AAPL only 1.9. One blanket assumption about "the earnings move"
   across a book would be wrong at both ends.
 
-## What this is becoming
-
-Three pieces sit on top of the study. **None of them are built yet** — the
-study below is what currently runs.
-
-- **Next-earnings preview.** For a name about to report: what its own history
-  says the move should be, set against what the options market is charging for
-  it.
-- **Calls log.** Where I write the view down before the print — cheap, expensive
-  or fair, and the reasoning. Recorded in advance so it cannot be quietly
-  adjusted afterwards.
-- **Score.** Checks each past call against what the stock actually did, so the
-  log turns into a record with a hit rate instead of a pile of opinions.
-
-Writing the call before and scoring it after is the whole point. It is the only
-version of this that cannot flatter itself, and a view nobody wrote down in
-advance is not really a view.
-
-## The evidence base — 186 events, 6 tickers, 2019-01 to 2026-08
+## Results — 186 events, 6 tickers, 2019-01 to 2026-08
 
 | ticker | n | mean | median | p25 | p75 | max |
 |---|---|---|---|---|---|---|
