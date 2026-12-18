@@ -5,24 +5,32 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 
-How far does a stock move on its earnings day compared to how far it normally
-moves in a day? This measures that across 186 earnings reports from six
-mega-cap tech names between 2019 and 2026. The short answer is about 2.3 times,
-and for these names it has not been getting smaller.
+Before a company reports, the options market is already quoting a price on how
+far the stock is going to move. This project forms a view on whether that price
+looks too cheap, too expensive, or about right — written down before the print,
+then checked against what actually happened.
+
+The evidence behind each view is a study of 186 earnings reports from six
+mega-cap tech names between 2019 and 2026, measuring how far each one really
+moved compared to an ordinary trading day. That study is finished and is below.
+The pieces that turn it into a view are being built.
 
 ## Why this matters for trading
 
-Most of the time a stock drifts around in small steps, and you can describe that
-with a single number: its normal daily move. An earnings print does not work
-that way. The company puts out news that has nothing to do with yesterday's
-trading, and the stock re-prices in one jump.
+An option priced into an earnings date is a bet about how far the stock will
+travel. Someone is selling that move and someone is buying it, and one of them
+is wrong. Working out which side looks mispriced takes two things: what the
+market is charging going in, and what the stock has actually tended to do.
 
-So if you take a stock's ordinary volatility and use it to guess how far it will
-move on the day it reports, you will be too low, and not by a little. The
-typical print in this sample moved the stock **2.3 times** a normal day. The
-average was **2.7 times**, and the biggest was 14 times.
+The second half is what this measures, and the gap is larger than most people
+assume. A stock normally drifts around in small steps, and you can describe that
+with one number: its normal daily move. An earnings print does not work that
+way. The company puts out news that has nothing to do with yesterday's trading,
+and the stock re-prices in one jump. The typical print in this sample moved the
+stock **2.3 times** a normal day. The average was **2.7 times**, and the biggest
+was 14 times.
 
-Three things follow from that:
+Three things fall out of that and feed into the view:
 
 - **A normal-day volatility number underprices the earnings day.** Anything that
   quotes risk off trailing volatility — a position limit, a stop, a margin
@@ -33,10 +41,28 @@ Three things follow from that:
   surprises should get smaller. That is not what happened here. Four of these six
   names moved in the opposite direction.
 - **How much it matters depends a lot on the name.** META averaged 3.8 times a
-  normal day and AAPL only 1.9. Treating "earnings day" as one single risk
-  setting across a book would be wrong at both ends.
+  normal day and AAPL only 1.9. One blanket assumption about "the earnings move"
+  across a book would be wrong at both ends.
 
-## Results — 186 events, 6 tickers, 2019-01 to 2026-08
+## What this is becoming
+
+Three pieces sit on top of the study. **None of them are built yet** — the
+study below is what currently runs.
+
+- **Next-earnings preview.** For a name about to report: what its own history
+  says the move should be, set against what the options market is charging for
+  it.
+- **Calls log.** Where I write the view down before the print — cheap, expensive
+  or fair, and the reasoning. Recorded in advance so it cannot be quietly
+  adjusted afterwards.
+- **Score.** Checks each past call against what the stock actually did, so the
+  log turns into a record with a hit rate instead of a pile of opinions.
+
+Writing the call before and scoring it after is the whole point. It is the only
+version of this that cannot flatter itself, and a view nobody wrote down in
+advance is not really a view.
+
+## The evidence base — 186 events, 6 tickers, 2019-01 to 2026-08
 
 | ticker | n | mean | median | p25 | p75 | max |
 |---|---|---|---|---|---|---|
