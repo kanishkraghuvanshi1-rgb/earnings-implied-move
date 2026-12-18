@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Environments
+.venv/
+venv/
+
+# Cached Yahoo pulls — regenerated on first run
+cache_data/
+
+# macOS
+.DS_Store
