@@ -5,40 +5,108 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 
-This project measures how far a stock moves on its earnings day compared to how
-far it normally moves in a day.
+How far does a stock move on its earnings day compared to how far it normally
+moves in a day? This measures that across 186 earnings reports from six
+mega-cap tech names between 2019 and 2026. The short answer is about 2.3 times,
+and for these names it has not been getting smaller.
 
-The idea behind it is that most of the time a stock's price wanders around in
-small random steps, so a daily move scales with `sigma * sqrt(dt)`. An earnings
-print does not work like that. The company puts out news that has nothing to do
-with yesterday's trading, and the stock re-prices in one jump. So if you
-estimate volatility from ordinary trading days and use it to predict the
-earnings day, you are going to be too low. This measures how much too low.
+## Why this matters for trading
 
-## Install and run
+Most of the time a stock drifts around in small steps, and you can describe that
+with a single number: its normal daily move. An earnings print does not work
+that way. The company puts out news that has nothing to do with yesterday's
+trading, and the stock re-prices in one jump.
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-```
+So if you take a stock's ordinary volatility and use it to guess how far it will
+move on the day it reports, you will be too low, and not by a little. The
+typical print in this sample moved the stock **2.3 times** a normal day. The
+average was **2.7 times**, and the biggest was 14 times.
 
-```bash
-python -m earnings_jump.main
-```
+Three things follow from that:
 
-The first run downloads from Yahoo and caches everything to `cache_data/*.csv`,
-so every run after that reads the cache and is instant. Use `--refresh` if you
-want to pull fresh data.
+- **A normal-day volatility number underprices the earnings day.** Anything that
+  quotes risk off trailing volatility — a position limit, a stop, a margin
+  estimate, a quick options screen — is reading the wrong number on the one day
+  of the quarter that moves the most.
+- **The gap is not shrinking.** The obvious intuition is that a company becomes
+  more predictable as it matures and gets more analyst coverage, so its earnings
+  surprises should get smaller. That is not what happened here. Four of these six
+  names moved in the opposite direction.
+- **How much it matters depends a lot on the name.** META averaged 3.8 times a
+  normal day and AAPL only 1.9. Treating "earnings day" as one single risk
+  setting across a book would be wrong at both ends.
 
-```bash
-python -m earnings_jump.main --tickers MSFT NVDA --years 8 --window 60 --buffer 5
-```
+## Results — 186 events, 6 tickers, 2019-01 to 2026-08
 
-Everything lands in `output/`: `earnings_events.csv`, which has one row per
-event, plus the two charts.
+| ticker | n | mean | median | p25 | p75 | max |
+|---|---|---|---|---|---|---|
+| AAPL | 31 | 1.94 | 1.49 | 0.72 | 2.88 | 6.62 |
+| AMZN | 31 | 3.08 | 2.39 | 1.47 | 4.78 | 8.61 |
+| GOOGL | 31 | 2.88 | 2.76 | 1.48 | 4.04 | 6.47 |
+| META | 31 | 3.81 | 2.94 | 1.99 | 4.43 | 14.11 |
+| MSFT | 31 | 2.56 | 2.32 | 1.43 | 3.52 | 7.94 |
+| NVDA | 31 | 2.01 | 1.15 | 0.47 | 2.83 | 9.22 |
+| **pooled** | **186** | **2.71** | **2.29** | **1.09** | **3.70** | **14.11** |
 
-```bash
-python -m pytest
-```
+![Distribution of jump ratios across 186 earnings events](output/jump_ratio_histogram.png)
+
+The mean sits well above the median because the distribution is skewed hard to
+the right. META's print on 2024-02-02 was a 14-sigma day against its own
+pre-event baseline, and one event like that pulls the mean up on its own. That
+skew is also why I put a bootstrap confidence interval on the mean instead of a
+normal one: earnings returns are fat-tailed, so assuming normality would make
+the interval look tighter than it really is. Resampling 10,000 times gives a 95%
+interval of **2.39 to 3.04** for the pooled mean, and per ticker the intervals
+run from 1.39–2.53 for AAPL up to 2.82–4.95 for META.
+
+78% of events had positive excess jump variance, and the pooled average of
+0.0047 works out to a standalone jump of about 6.9%. That is roughly what a
+straddle held across the print has to cover beyond an ordinary session.
+
+## Microsoft's earnings moves got bigger, not smaller
+
+Microsoft is the clearest story in the sample, and it runs against the intuition
+that a maturing company should get more predictable.
+
+Across its first eight prints in this window, Microsoft moved an average of
+**2.6%** on earnings day. Across its last eight, it moved **7.0%**. Meanwhile
+its ordinary trading actually got slightly calmer, with a normal day going from
+about 2.0% to 1.6%. So the gap widened from both directions at once: the
+earnings reaction nearly tripled while the quiet days got quieter.
+
+What changed is not the volatility, it is what the print is about. Microsoft
+used to report a fairly predictable software business. Now its quarter is read
+as a referendum on AI capex and Azure growth, and the market does not know the
+answer in advance. That is the kind of thing that makes earnings day matter more
+over time, not less.
+
+The regression picks this up as the only statistically significant trend in the
+whole sample:
+
+| ticker | slope/event | R² | p |
+|---|---|---|---|
+| AAPL | −0.024 | 0.02 | 0.48 |
+| AMZN | +0.062 | 0.06 | 0.18 |
+| GOOGL | −0.015 | 0.01 | 0.69 |
+| META | +0.043 | 0.02 | 0.50 |
+| MSFT | **+0.115** | **0.30** | **0.001** |
+| NVDA | +0.022 | 0.01 | 0.62 |
+
+![Jump ratio per earnings event by ticker, with fitted trend lines](output/jump_ratio_over_time.png)
+
+Four of the six slopes are positive, and the two negative ones are small enough
+that I cannot tell them apart from zero. Everywhere other than Microsoft the R²
+is close to zero, which I read as earnings surprise being mostly idiosyncratic.
+Even if a real maturation effect existed, it would show up as a faint trend
+buried under a lot of scatter, and this sample is not big enough to pull it out.
+
+One caveat about the sample, which I think is the real limit here: these are six
+mega-cap tech names over a window that contains both COVID and the AI
+re-rating. So this is a study of these six names, not evidence about maturation
+in general. A real test would need names from across the whole size and age
+range, picked in a way that does not quietly select for the ones that survived.
+I would like to run it on a broader universe to see whether the effect shows up
+once the sample is not all mega-cap tech.
 
 ## Method
 
@@ -99,72 +167,41 @@ baseline, which is the first quarter or so of the sample, or when the reaction
 session has not happened yet, which is any print that is scheduled but has not
 been reported.
 
-## Results — 186 events, 6 tickers, 2019-01 to 2026-08
+## Technical details
 
-Jump ratio distribution:
+### Install and run
 
-| ticker | n | mean | median | p25 | p75 | max |
-|---|---|---|---|---|---|---|
-| AAPL | 31 | 1.94 | 1.49 | 0.72 | 2.88 | 6.62 |
-| AMZN | 31 | 3.08 | 2.39 | 1.47 | 4.78 | 8.61 |
-| GOOGL | 31 | 2.88 | 2.76 | 1.48 | 4.04 | 6.47 |
-| META | 31 | 3.81 | 2.94 | 1.99 | 4.43 | 14.11 |
-| MSFT | 31 | 2.56 | 2.32 | 1.43 | 3.52 | 7.94 |
-| NVDA | 31 | 2.01 | 1.15 | 0.47 | 2.83 | 9.22 |
-| **pooled** | **186** | **2.71** | **2.29** | **1.09** | **3.70** | **14.11** |
+```bash
+python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+```
 
-Bootstrapping the pooled mean with 10,000 resamples gives a 95% confidence
-interval of **2.39 to 3.04**. The per-ticker intervals run from 1.39–2.53 for
-AAPL up to 2.82–4.95 for META. I bootstrapped these instead of using a normal
-confidence interval because earnings returns are fat-tailed, so assuming
-normality here would understate how wide the interval really is.
+```bash
+python -m earnings_jump.main
+```
 
-**The typical print moves the stock about 2.3 times a normal day, and the
-average is 2.7 times.** The mean sits well above the median because the
-distribution is skewed hard to the right. META's print on 2024-02-02 was a
-14-sigma day against its own pre-event baseline, and one event like that pulls
-the mean up on its own. 78% of events had positive excess jump variance, and the
-pooled average of 0.0047 works out to a standalone jump of about 6.9%, which is
-roughly what a straddle held across the print has to cover beyond an ordinary
-session.
+The first run downloads from Yahoo and caches everything to `cache_data/*.csv`,
+so every run after that reads the cache and is instant. Use `--refresh` if you
+want to pull fresh data.
 
-![Distribution of jump ratios across 186 earnings events](output/jump_ratio_histogram.png)
+```bash
+python -m earnings_jump.main --tickers MSFT NVDA --years 8 --window 60 --buffer 5
+```
 
-### Does the ratio shrink as a name matures?
+Everything lands in `output/`: `earnings_events.csv`, which has one row per
+event, plus the two charts.
 
-No, at least not for these six. Regressed on event index:
+### Tests
 
-| ticker | slope/event | R² | p |
-|---|---|---|---|
-| AAPL | −0.024 | 0.02 | 0.48 |
-| AMZN | +0.062 | 0.06 | 0.18 |
-| GOOGL | −0.015 | 0.01 | 0.69 |
-| META | +0.043 | 0.02 | 0.50 |
-| MSFT | **+0.115** | **0.30** | **0.001** |
-| NVDA | +0.022 | 0.01 | 0.62 |
+```bash
+python -m pytest
+```
 
-![Jump ratio per earnings event by ticker, with fitted trend lines](output/jump_ratio_over_time.png)
+47 tests, all offline. The volatility math is checked against hand-computed
+values, and the session-bracketing edge cases (BMO vs AMC, events too close to
+the start of the price history, prints that have not reported yet) run against
+synthetic price series.
 
-Four of the six slopes are positive, and the two negative ones are small enough
-that I cannot tell them apart from zero. The only result that is actually
-significant is Microsoft's, and it goes the opposite way from the question:
-+0.115 per event with an R² of 0.30. Over this window Microsoft went from prints
-that barely registered to prints that move it around four times a normal day,
-which fits a company whose story got re-rated onto AI capex. Everywhere else the
-R² is close to zero, which I read as earnings surprise being mostly
-idiosyncratic. Even if a real maturation effect existed, it would show up as a
-faint trend buried under a lot of scatter, and this sample is not big enough to
-pull it out.
-
-One caveat about the sample, which I think is the real limit here: these are six
-mega-cap tech names over a window that contains both COVID and the AI
-re-rating. So this is a study of these six names, not evidence about maturation
-in general. A real test would need names from across the whole size and age
-range, picked in a way that does not quietly select for the ones that survived.
-I would like to run it on a broader universe to see whether the effect shows up
-once the sample is not all mega-cap tech.
-
-## Layout
+### Layout
 
 | path | what it does |
 |---|---|
