@@ -68,3 +68,11 @@ def test_earnings_cache_round_trips(tmp_path: Path) -> None:
     assert isinstance(reloaded.index, pd.DatetimeIndex)
     assert reloaded.index.tz is None
     pd.testing.assert_frame_equal(reloaded, fresh.sort_index())
+
+
+def test_unfinished_day_is_dropped_until_the_close_is_final() -> None:
+    prices = pd.DataFrame({"Close": [100.0, 101.0]}, index=pd.DatetimeIndex(["2026-12-18", "2026-12-21"]))
+    during = data.drop_unfinished_day(prices, pd.Timestamp("2026-12-21 13:00"))
+    after = data.drop_unfinished_day(prices, pd.Timestamp("2026-12-21 16:30"))
+    assert list(during["Close"]) == [100.0]
+    assert list(after["Close"]) == [100.0, 101.0]

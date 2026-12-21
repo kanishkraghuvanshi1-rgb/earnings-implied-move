@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from earnings_implied_move import events
+from earnings_implied_move import events, timing
 
 
 def _prices(n: int = 200, start: str = "2024-01-01") -> pd.DataFrame:
@@ -29,11 +29,11 @@ def _earnings(timestamps: list[str]) -> pd.DataFrame:
 class TestClassifySession:
     @pytest.mark.parametrize("stamp", ["2024-05-02 06:00", "2024-05-02 07:30", "2024-05-02 11:59"])
     def test_morning_is_before_market_open(self, stamp: str) -> None:
-        assert events.classify_session(pd.Timestamp(stamp)) == "BMO"
+        assert timing.classify_session(pd.Timestamp(stamp)) == "BMO"
 
     @pytest.mark.parametrize("stamp", ["2024-05-02 12:00", "2024-05-02 16:00", "2024-05-02 17:30"])
     def test_afternoon_is_after_market_close(self, stamp: str) -> None:
-        assert events.classify_session(pd.Timestamp(stamp)) == "AMC"
+        assert timing.classify_session(pd.Timestamp(stamp)) == "AMC"
 
 
 class TestBracketingSessions:

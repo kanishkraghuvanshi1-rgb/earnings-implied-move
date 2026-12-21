@@ -1,9 +1,7 @@
-"""Data loading for the earnings move study.
+"""Load daily prices and earnings report dates from Yahoo Finance.
 
-Pulls daily OHLCV bars and historical earnings-announcement dates from
-Yahoo Finance via `yfinance`, and caches both to local CSVs so repeat
-runs (tweaking the analysis, re-plotting, etc.) don't re-hit the network
-or get rate-limited.
+Both are saved as CSV files in cache_data/, so running the analysis again
+doesn't download everything again. Use --refresh to get new data.
 """
 from __future__ import annotations
 
@@ -12,27 +10,46 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-DEFAULT_TICKERS = ["MSFT", "AAPL", "NVDA", "GOOGL", "AMZN", "META"]
+DEFAULT_TICKERS = [
+    "MSFT", "META", "GOOGL", "AMZN", "AAPL", "NVDA", "TSM", "ASML", "AMD", "AVGO", "ORCL", "INTC",
+]
 DEFAULT_CACHE_DIR = Path(__file__).resolve().parent.parent / "cache_data"
 DEFAULT_YEARS = 8
-# get_earnings_dates returns at most `limit` rows (mixes past reports and
-# already-scheduled future ones). 8 years is ~32 quarterly prints, so ask
-# for a generous multiple to make sure we don't truncate the history.
+# 8 years is about 32 quarterly reports. Yahoo doesn't follow this limit
+# exactly and also mixes in future dates, so ask for plenty.
 DEFAULT_EARNINGS_LIMIT = 80
+
+EXCHANGE_TZ = "America/New_York"
+# The market closes at 16:00 New York time. Wait a little longer so the
+# closing price is final.
+_CLOSE_IS_FINAL = pd.Timedelta(hours=16, minutes=15)
 
 
 def _to_local_naive(index: pd.Index) -> pd.DatetimeIndex:
-    """Exchange-local wall time with the UTC offset dropped.
+    """Keep the New York clock time and drop the time zone.
 
-    Earnings timestamps come back tz-aware, and any multi-year history
-    mixes EST (-05:00) and EDT (-04:00) offsets. Round-tripped through
-    CSV that becomes an object-dtype index of differently-offset stamps
-    that no longer behaves like dates at all. Only the local calendar date
-    and the local hour carry meaning here (see events.classify_session),
-    so drop the offset and keep the wall-clock reading.
+    Report times switch between winter time (-05:00) and summer time
+    (-04:00). Read back from a CSV, that mix no longer behaves like dates.
+    Only the local date and the local hour are needed, so the offset can go.
     """
     stamps = [pd.Timestamp(value) for value in index]
     return pd.DatetimeIndex([s.tz_localize(None) if s.tzinfo else s for s in stamps])
+
+
+def drop_unfinished_day(prices: pd.DataFrame, now: pd.Timestamp) -> pd.DataFrame:
+    """Remove today's row if the market hasn't closed yet.
+
+    During the day Yahoo shows the latest price as today's "close". Using it
+    would measure an earnings move before the day is over. `now` is New York
+    time with no time zone attached.
+    """
+    if prices.empty or now >= now.normalize() + _CLOSE_IS_FINAL:
+        return prices
+    return prices[prices.index.normalize() < now.normalize()]
+
+
+def new_york_now() -> pd.Timestamp:
+    return pd.Timestamp.now(tz=EXCHANGE_TZ).tz_localize(None)
 
 
 def _price_cache_path(ticker: str, cache_dir: Path) -> Path:
@@ -49,26 +66,25 @@ def fetch_price_history(
     cache_dir: Path = DEFAULT_CACHE_DIR,
     force_refresh: bool = False,
 ) -> pd.DataFrame:
-    """Daily OHLCV bars for `ticker`, tz-naive and sorted by date, cached as CSV."""
+    """Daily prices for one stock, oldest first."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     path = _price_cache_path(ticker, cache_dir)
 
     if path.exists() and not force_refresh:
-        # float_precision="round_trip": pandas' default CSV float parser
-        # is fast but not correctly rounded, so a cached run would drift
-        # ~1 ulp from a fresh one on every price.
+        # round_trip makes pandas read back exactly the number that was
+        # saved. The default reader can be off in the last digit.
         df = pd.read_csv(path, index_col=0, parse_dates=True, float_precision="round_trip")
         df.index.name = "Date"
         return df.sort_index()
 
+    # Yahoo already adjusts these closes for splits, so don't do it again.
+    # auto_adjust=False only means dividends are not adjusted for.
     df = yf.Ticker(ticker).history(period=f"{years}y", auto_adjust=False)
     if df.empty:
         raise ValueError(f"yfinance returned no price history for {ticker!r}")
-    # Drop the exchange tz offset: we only ever compare calendar dates
-    # against earnings-date calendar dates, never across ticker exchanges.
     df.index = df.index.tz_localize(None)
     df.index.name = "Date"
-    df = df.sort_index()
+    df = drop_unfinished_day(df.sort_index(), new_york_now())
     df.to_csv(path)
     return df
 
@@ -79,7 +95,7 @@ def fetch_earnings_dates(
     limit: int = DEFAULT_EARNINGS_LIMIT,
     force_refresh: bool = False,
 ) -> pd.DataFrame:
-    """Historical (and any already-scheduled future) earnings dates for `ticker`."""
+    """Past report dates for one stock, plus any future ones already scheduled."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     path = _earnings_cache_path(ticker, cache_dir)
 

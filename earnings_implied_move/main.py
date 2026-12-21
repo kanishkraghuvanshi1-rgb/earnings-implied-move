@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, data, events, plots, volatility
+from . import analysis, data, events, plots, timing, volatility
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 
@@ -46,6 +46,13 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
     table = events.build_event_table(loaded, window=args.window, buffer=args.buffer)
     if table.empty:
         raise SystemExit("No usable earnings events — try a longer history.")
+
+    for ticker, count in events.short_history(table, args.tickers).items():
+        print(f"  WARNING: {ticker} has only {count} usable reports (fewer than {events.MIN_REPORTS})")
+    notes = pd.concat([timing.time_notes(t, *loaded[t]) for t in loaded], ignore_index=True)
+    if not notes.empty:
+        print("\nReport times that needed a closer look:")
+        print(notes.to_string(index=False))
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     events_csv = args.output_dir / "earnings_events.csv"
