@@ -47,12 +47,28 @@ def read_comment(kind: str, text: str) -> dict | None:
     return json.loads(found.group(1)) if found else None
 
 
-def render(row: dict, warnings: list[str]) -> str:
-    """The text of a new card, with the writing sections left empty."""
+PRICE_LABELS = ("Stock price", "Strike", "Straddle price (call plus put)")
+
+
+def setup(row: dict) -> list[tuple[str, object]]:
+    """The facts about the report and the options that sit above a card's table."""
+    return [
+        ("Report date", row["report_date"]),
+        ("Reports", _TIMING_WORDS[row["report_timing"]]),
+        ("Numbers from", row["preview_date"]),
+        ("Stock price", float(row["spot"])),
+        ("Strike", float(row["strike"])),
+        ("Straddle price (call plus put)", float(row["straddle_price"])),
+        ("Options expire", row["expiry"]),
+    ]
+
+
+def facts(row: dict) -> list[tuple[str, object]]:
+    """Every line of a card's table. A plain number here is a move or a volatility."""
     lines = [
-        ("Options-implied move", f"**{_pct(row['implied_move'])}**"),
-        ("Expected from history, median-based", _pct(row["expected_move_median"])),
-        ("Expected from history, average-based", _pct(row["expected_move_average"])),
+        ("Options-implied move", row["implied_move"]),
+        ("Expected from history, median-based", row["expected_move_median"]),
+        ("Expected from history, average-based", row["expected_move_average"]),
         ("Same two without the biggest normal day, median / average",
          f"{_pct(row['expected_move_median_without_biggest_day'])} / "
          f"{_pct(row['expected_move_average_without_biggest_day'])}"),
@@ -77,6 +93,13 @@ def render(row: dict, warnings: list[str]) -> str:
     if row.get("priced_reports"):
         lines.insert(8, ("Moved more than options priced at the time",
                          f"{row['beat_priced_at_the_time']} of last {row['priced_reports']}"))
+    return lines
+
+
+def render(row: dict, warnings: list[str]) -> str:
+    """The text of a new card, with the writing sections left empty."""
+    lines = [(name, _pct(value) if isinstance(value, float) else value) for name, value in facts(row)]
+    lines[0] = (lines[0][0], f"**{lines[0][1]}**")
     table = "\n".join(f"| {name} | {value} |" for name, value in lines)
     notes = "".join(f"> **Careful:** {w}\n>\n" for w in warnings).removesuffix(">\n")
     return f"""# {row['ticker']} earnings, {row['report_date']}

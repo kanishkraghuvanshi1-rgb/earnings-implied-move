@@ -139,6 +139,9 @@ stock price is the implied move. Next to it the preview shows:
 - normal volatility now against its usual level, and without its biggest day
 - the biggest move in the data and its date
 
+The gap is the move history points to minus the implied move. Above zero, options
+look cheap compared with history. Below zero, they look expensive.
+
 It warns when the report is more than 7 days away or the first expiry is more
 than 5 trading days after the report, because then the straddle also pays for
 many normal days and the implied move is too high. It also says when a bid or
@@ -250,8 +253,10 @@ python -m earnings_implied_move.preview --cards MSFT NVDA
 ```
 
 This works best while the market is open, because option quotes after the close
-are often missing. Cards go in `calls/` and the summary table in
-`output/previews/`.
+are often missing. It prints a short table and saves everything to an Excel file
+in `output/previews/`: a summary with colored gaps, a sheet for each stock, and a
+page explaining every column. The same numbers are saved as a CSV. Cards go in
+`calls/`.
 
 Fill in the results on cards whose report is out:
 
@@ -299,6 +304,7 @@ saved results.
 | `earnings_implied_move/cards.py` | reads and writes call cards |
 | `earnings_implied_move/score.py` | fills in results on call cards |
 | `earnings_implied_move/backtest.py` | tests the straddle rule |
+| `earnings_implied_move/workbooks.py` | saves results as Excel files |
 | `earnings_implied_move/readme.py` | writes the results into this README |
 | `tests/` | the tests |
 | `output/` | saved tables and charts |

@@ -28,7 +28,7 @@ from pandas.tseries.holiday import (
     sunday_to_monday,
 )
 
-from . import backtest, cards, data, events, readme, timing
+from . import backtest, cards, data, events, readme, timing, workbooks
 from . import volatility as vol
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -245,27 +245,28 @@ def warnings_for(row: dict) -> list[str]:
     return out
 
 
-def _summary(rows: list[dict]) -> str:
-    def pct(value: float) -> str:
-        return "n/a" if pd.isna(value) else f"{value:.1%}"
+def short_warnings(row: dict) -> str:
+    """The same warnings in a few words, to fit in a table."""
+    out = []
+    if row["days_to_report"] > MAX_DAYS_TO_REPORT:
+        out.append("report far away")
+    if row["trading_days_to_expiry"] > MAX_TRADING_DAYS_TO_EXPIRY:
+        out.append("late expiry")
+    if row["used_last_price"]:
+        out.append("old option price")
+    if row["recent_reports"] < RECENT_REPORTS:
+        out.append("few past reports")
+    return ", ".join(out)
 
+
+def _terminal_table(rows: list[dict]) -> str:
     return pd.DataFrame([{
-        "stock": r["ticker"],
-        "report": f"{r['report_date']} {r['report_timing']}",
-        "expiry": r["expiry"],
-        "implied": pct(r["implied_move"]),
-        "exp. median": pct(r["expected_move_median"]),
-        "exp. average": pct(r["expected_move_average"]),
-        "same w/o big day": f"{pct(r['expected_move_median_without_biggest_day'])}/"
-                            f"{pct(r['expected_move_average_without_biggest_day'])}",
-        "range": f"{pct(r['expected_move_low'])}-{pct(r['expected_move_high'])}",
-        f"last {RECENT_REPORTS} med/avg": f"{pct(r['recent_median_move'])}/{pct(r['recent_average_move'])}",
-        "all med/avg": f"{pct(r['all_median_move'])}/{pct(r['all_average_move'])}",
-        "beat implied": f"{r['recent_above_implied']} of {r['recent_reports']}",
-        "last 4/prev 4": f"{pct(r['last_4_average'])}/{pct(r['previous_4_average'])}",
-        "vol now/w/o big day/usual": f"{r['baseline_vol']:.0%}/{r['baseline_vol_without_biggest_day']:.0%}/"
-                                     f"{r['usual_baseline_vol']:.0%}",
-        "biggest": f"{r['biggest_move']:+.1%} {r['biggest_move_date']}",
+        "Stock": r["ticker"],
+        "Report date": r["report_date"],
+        "Implied move": f"{r['implied_move']:.1%}",
+        "History says (median)": f"{r['expected_move_median']:.1%}",
+        "Gap (median)": f"{workbooks.gap_points(r, 'median'):+.1f} pts",
+        "Warnings": short_warnings(r) or "-",
     } for r in rows]).to_string(index=False)
 
 
@@ -288,17 +289,20 @@ def run(args: argparse.Namespace, now: pd.Timestamp | None = None) -> list[dict]
             skipped.append(f"{ticker}: {error or type(error).__name__}")
 
     if rows:
-        rows.sort(key=lambda r: r["report_date"])
-        path = args.output_dir / "previews" / f"{now:%Y-%m-%d}.csv"
-        path.parent.mkdir(parents=True, exist_ok=True)
+        # Biggest gap first: the stocks where options look cheapest.
+        rows.sort(key=lambda r: workbooks.gap_points(r, "median"), reverse=True)
+        folder = args.output_dir / "previews"
+        folder.mkdir(parents=True, exist_ok=True)
         table = pd.DataFrame(rows)
         table["warnings"] = [" ".join(warnings_for(r)) for r in rows]
-        table.to_csv(path, index=False)
-        print(_summary(rows))
-        print(f"\nSaved to {path}")
-        for row in rows:
-            for warning in warnings_for(row):
-                print(f"WARNING {row['ticker']}: {warning}")
+        table.to_csv(folder / f"{now:%Y-%m-%d}.csv", index=False)
+        workbook = workbooks.write_preview(
+            folder / f"{now:%Y-%m-%d}.xlsx", rows, [short_warnings(r) for r in rows],
+            [warnings_for(r) for r in rows],
+        )
+        print(_terminal_table(rows))
+        if any("report far away" in short_warnings(r) or "late expiry" in short_warnings(r) for r in rows):
+            print("\nWARNING: \"report far away\" or \"late expiry\" means the implied move is overstated.")
     for line in skipped:
         print(f"SKIPPED {line}")
 
@@ -310,6 +314,8 @@ def run(args: argparse.Namespace, now: pd.Timestamp | None = None) -> list[dict]
         cards.write_summary(args.calls_dir)
         if args.calls_dir == cards.DEFAULT_CALLS_DIR:
             readme.update()
+    if rows:
+        print(f"\nExcel file: {workbook}")
     return rows
 
 
