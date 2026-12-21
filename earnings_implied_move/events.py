@@ -27,6 +27,7 @@ class EarningsEvent:
     baseline_vol: float
     expected_move: float
     realized_move: float
+    signed_move: float
     jump_ratio: float
     excess_jump_variance: float
     event_index: int
@@ -125,6 +126,7 @@ def build_events_for_ticker(
                 baseline_vol=baseline,
                 expected_move=expected,
                 realized_move=realized,
+                signed_move=close_after / close_before - 1.0,
                 jump_ratio=vol.jump_ratio(realized, expected),
                 excess_jump_variance=vol.excess_jump_variance(realized, expected),
                 # 0 for the stock's first usable report, 1 for the next, ...

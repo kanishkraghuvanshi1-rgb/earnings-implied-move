@@ -1,7 +1,7 @@
-"""CLI: pull the data, measure every earnings jump, report, plot.
+"""Run the study: load the data, measure every earnings move, save the results.
 
     python -m earnings_implied_move.main
-    python -m earnings_implied_move.main --tickers MSFT NVDA --refresh
+    python -m earnings_implied_move.main --refresh
 """
 from __future__ import annotations
 
@@ -16,36 +16,34 @@ DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Earnings-day moves vs normal daily volatility")
+    p = argparse.ArgumentParser(description="How far stocks move on earnings, against a normal day")
     p.add_argument("--tickers", nargs="+", default=data.DEFAULT_TICKERS)
     p.add_argument("--years", type=int, default=data.DEFAULT_YEARS)
     p.add_argument("--window", type=int, default=volatility.BASELINE_WINDOW,
-                   help="baseline vol window, trading days")
+                   help="how many normal days the baseline uses")
     p.add_argument("--buffer", type=int, default=volatility.BASELINE_BUFFER,
-                   help="trading days excluded immediately before the print")
-    p.add_argument("--resamples", type=int, default=10_000, help="bootstrap resamples")
+                   help="trading days left out right before the report")
+    p.add_argument("--resamples", type=int, default=10_000, help="how many times to resample for the ranges")
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--refresh", action="store_true", help="re-download instead of using the CSV cache")
+    p.add_argument("--refresh", action="store_true", help="download new data instead of using saved files")
     p.add_argument("--cache-dir", type=Path, default=data.DEFAULT_CACHE_DIR)
     p.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     return p.parse_args(argv)
 
 
-def _fmt(df: pd.DataFrame) -> str:
-    return df.to_string(float_format=lambda v: f"{v:,.4f}")
+def _show(title: str, df: pd.DataFrame, index: bool = True) -> None:
+    print(f"\n{title}\n{'-' * len(title)}")
+    print(df.to_string(float_format=lambda v: f"{v:,.4f}", index=index))
 
 
 def run(args: argparse.Namespace) -> pd.DataFrame:
-    print(f"Loading {len(args.tickers)} tickers ({args.years}y) ...")
+    print(f"Loading {len(args.tickers)} stocks ({args.years} years) ...")
     loaded = data.load_all(
         args.tickers, years=args.years, cache_dir=args.cache_dir, force_refresh=args.refresh
     )
-    for ticker, (prices, earnings) in loaded.items():
-        print(f"  {ticker}: {len(prices)} sessions, {len(earnings)} listed earnings dates")
-
     table = events.build_event_table(loaded, window=args.window, buffer=args.buffer)
     if table.empty:
-        raise SystemExit("No usable earnings events — try a longer history.")
+        raise SystemExit("No usable earnings reports. Try a longer history.")
 
     for ticker, count in events.short_history(table, args.tickers).items():
         print(f"  WARNING: {ticker} has only {count} usable reports (fewer than {events.MIN_REPORTS})")
@@ -54,42 +52,30 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
         print("\nReport times that needed a closer look:")
         print(notes.to_string(index=False))
 
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    events_csv = args.output_dir / "earnings_events.csv"
-    table.to_csv(events_csv, index=False)
-
     print(
-        f"\n{len(table)} usable earnings events "
-        f"({table['event_date'].min().date()} to {table['event_date'].max().date()}), "
-        f"baseline = {args.window}d vol ending {args.buffer}d before the print\n"
+        f"\n{len(table)} usable reports "
+        f"({table['event_date'].min().date()} to {table['event_date'].max().date()}), baseline = "
+        f"{args.window} normal days ending {args.buffer} trading days before the report"
     )
+    checks = analysis.baseline_checks(loaded, window=args.window)
 
-    print("=" * 78)
-    print("JUMP RATIO DISTRIBUTION  (realized earnings move / expected 1-day move)")
-    print("=" * 78)
-    print(_fmt(analysis.distribution_stats(table)))
+    _show("Earnings moves", analysis.move_stats(table))
+    _show("Spread of the jump ratios", analysis.distribution_stats(table))
+    _show(f"95% range for the average jump ratio ({args.resamples:,} resamples)",
+          analysis.bootstrap_table(table, n_resamples=args.resamples, seed=args.seed))
+    _show("Extra variance from earnings, shown as a move", analysis.excess_variance_summary(table))
+    _show(f"Trend per stock (needs p below {analysis.trend_cutoff(table['ticker'].nunique()):.4f})",
+          analysis.trend_table(table))
+    _show("First half of the reports against the second half", analysis.halves_table(table))
+    _show("How much the baseline choices matter", checks, index=False)
 
-    print("\n" + "=" * 78)
-    print(f"BOOTSTRAP 95% CI ON MEAN JUMP RATIO  ({args.resamples:,} resamples)")
-    print("=" * 78)
-    print(_fmt(analysis.bootstrap_table(
-        table, n_resamples=args.resamples, seed=args.seed
-    )))
-
-    print("\n" + "=" * 78)
-    print("MATURITY TREND  (jump ratio regressed on event index)")
-    print("=" * 78)
-    print(_fmt(analysis.maturity_trend_table(table)))
-
-    print("\n" + "=" * 78)
-    print("EXCESS JUMP VARIANCE  (realized^2 - expected^2)")
-    print("=" * 78)
-    print(_fmt(analysis.excess_variance_summary(table)))
-
-    hist = plots.plot_jump_ratio_histogram(table, args.output_dir / "jump_ratio_histogram.png")
-    over_time = plots.plot_ratio_over_time(table, args.output_dir / "jump_ratio_over_time.png")
-
-    print(f"\nWrote {events_csv.name}, {hist.name}, {over_time.name} to {args.output_dir}")
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    table.to_csv(args.output_dir / "earnings_events.csv", index=False)
+    checks.to_csv(args.output_dir / "baseline_checks.csv", index=False)
+    plots.plot_jump_ratio_histogram(table, args.output_dir / "jump_ratio_histogram.png")
+    plots.plot_ratio_over_time(table, args.output_dir / "jump_ratio_over_time.png")
+    plots.plot_average_move(table, args.output_dir / "average_move_by_stock.png")
+    print(f"\nSaved the tables and charts to {args.output_dir}")
     return table
 
 
