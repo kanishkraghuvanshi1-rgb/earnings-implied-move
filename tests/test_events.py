@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 from earnings_implied_move import events, timing
+from earnings_implied_move import volatility as vol
 
 
 def _prices(n: int = 200, start: str = "2024-01-01") -> pd.DataFrame:
@@ -144,3 +145,31 @@ class TestBuildEventsForTicker:
         assert len(table) == 6
         assert set(table["ticker"]) == {"AAA", "BBB"}
         assert table["jump_ratio"].notna().all()
+
+    def test_earlier_earnings_move_stays_out_of_the_baseline(self) -> None:
+        # Two reports 63 trading days apart, about a quarter. The first one
+        # has a +20% reaction, which falls inside the plain 60-day window of
+        # the second.
+        prices = _prices(200)
+        sessions = prices.index
+        earnings = _earnings([f"{sessions[i].date()} 16:00" for i in (100, 163)])
+        calm = events.build_events_for_ticker("TEST", prices, earnings)
+
+        jumpy_prices = prices.copy()
+        jumpy_prices.loc[sessions[101]:, "Close"] *= 1.20
+        jumpy = events.build_events_for_ticker("TEST", jumpy_prices, earnings)
+        plain = events.build_events_for_ticker("TEST", jumpy_prices, earnings, skip_past_reports=False)
+
+        assert jumpy[1].baseline_vol == pytest.approx(calm[1].baseline_vol, rel=1e-9)
+        assert plain[1].baseline_vol > 3 * calm[1].baseline_vol
+
+        data = {"TEST": (jumpy_prices, earnings)}
+        assert events.count_past_report_in_window(data, events.build_event_table(data)) == 1
+
+    def test_skipped_day_is_replaced_by_an_older_one(self) -> None:
+        returns = pd.Series(np.arange(20.0), index=pd.bdate_range("2024-01-01", periods=20))
+        win = vol.baseline_window_returns(
+            returns, returns.index[-1], window=10, buffer=5, skip_dates=returns.index[[8]]
+        )
+        # Without the skip this is 4..13. Day 8 drops out and day 3 comes in.
+        assert list(win) == [3, 4, 5, 6, 7, 9, 10, 11, 12, 13]

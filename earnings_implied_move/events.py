@@ -73,14 +73,25 @@ def bracketed_reports(
     return out
 
 
+def reaction_days(ticker: str, sessions: pd.DatetimeIndex, earnings: pd.DataFrame) -> pd.DatetimeIndex:
+    """The days this stock reacted to a report. These are not normal days."""
+    found = bracketed_reports(ticker, sessions, earnings)
+    return pd.DatetimeIndex([sessions[after] for _, _, after in found])
+
+
 def build_events_for_ticker(
     ticker: str,
     prices: pd.DataFrame,
     earnings: pd.DataFrame,
     window: int = vol.BASELINE_WINDOW,
     buffer: int = vol.BASELINE_BUFFER,
+    skip_past_reports: bool = True,
 ) -> list[EarningsEvent]:
-    """Measure the move for every report of one stock that has enough data."""
+    """Measure the move for every report of one stock that has enough data.
+
+    `skip_past_reports=False` leaves earlier earnings days in the baseline.
+    It is only there to show how much that would change the results.
+    """
     close = clean_close(prices)
     if close.empty:
         return []
@@ -88,9 +99,13 @@ def build_events_for_ticker(
     sessions = pd.DatetimeIndex(close.index)
     returns = vol.log_returns(close)
 
+    skip_dates = reaction_days(ticker, sessions, earnings) if skip_past_reports else None
+
     events: list[EarningsEvent] = []
     for report, before, after in bracketed_reports(ticker, sessions, earnings):
-        baseline = vol.baseline_vol(returns, anchor_date=sessions[before], window=window, buffer=buffer)
+        baseline = vol.baseline_vol(
+            returns, anchor_date=sessions[before], window=window, buffer=buffer, skip_dates=skip_dates
+        )
         if not pd.notna(baseline) or baseline <= 0:
             # Not enough earlier prices to know what a normal day looks like.
             continue
@@ -123,17 +138,42 @@ def build_event_table(
     data: dict[str, tuple[pd.DataFrame, pd.DataFrame]],
     window: int = vol.BASELINE_WINDOW,
     buffer: int = vol.BASELINE_BUFFER,
+    skip_past_reports: bool = True,
 ) -> pd.DataFrame:
     """One row per measured report, across all stocks."""
     rows = [
         event
         for ticker, (prices, earnings) in data.items()
-        for event in build_events_for_ticker(ticker, prices, earnings, window=window, buffer=buffer)
+        for event in build_events_for_ticker(
+            ticker, prices, earnings, window=window, buffer=buffer, skip_past_reports=skip_past_reports
+        )
     ]
     columns = [f.name for f in fields(EarningsEvent)]
     if not rows:
         return pd.DataFrame(columns=columns)
     return pd.DataFrame(rows, columns=columns).sort_values(["ticker", "event_date"]).reset_index(drop=True)
+
+
+def count_past_report_in_window(
+    data: dict[str, tuple[pd.DataFrame, pd.DataFrame]],
+    table: pd.DataFrame,
+    window: int = vol.BASELINE_WINDOW,
+    buffer: int = vol.BASELINE_BUFFER,
+) -> int:
+    """How many reports have an earlier earnings day in the plain window.
+
+    The plain window is the last `window` days before the gap with nothing
+    skipped.
+    """
+    count = 0
+    for ticker, group in table.groupby("ticker"):
+        prices, earnings = data[ticker]
+        returns = vol.log_returns(clean_close(prices))
+        days = reaction_days(ticker, pd.DatetimeIndex(clean_close(prices).index), earnings)
+        for anchor in group["close_before_date"]:
+            win = vol.baseline_window_returns(returns, anchor, window=window, buffer=buffer)
+            count += bool(win.index.isin(days).any())
+    return count
 
 
 def short_history(table: pd.DataFrame, tickers: list[str], minimum: int = MIN_REPORTS) -> dict[str, int]:
