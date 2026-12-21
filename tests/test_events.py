@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from earnings_jump import events
+from earnings_implied_move import events
 
 
 def _prices(n: int = 200, start: str = "2024-01-01") -> pd.DataFrame:

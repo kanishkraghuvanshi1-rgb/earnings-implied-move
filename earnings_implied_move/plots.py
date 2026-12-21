@@ -1,4 +1,4 @@
-"""Charts for the earnings-jump study.
+"""Charts for the earnings move study.
 
 Static PNGs, so there is no hover layer: every number a reader needs is
 either on an axis or direct-labeled. Colors are the two leading slots of

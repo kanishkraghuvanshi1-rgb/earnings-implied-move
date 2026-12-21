@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from earnings_jump import data
+from earnings_implied_move import data
 
 
 def test_local_naive_keeps_wall_clock_across_dst() -> None:

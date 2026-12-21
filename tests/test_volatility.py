@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from earnings_jump import volatility as vol
+from earnings_implied_move import volatility as vol
 
 
 def _series(values: list[float], start: str = "2024-01-01") -> pd.Series:

@@ -14,3 +14,8 @@ cache_data/
 
 # macOS
 .DS_Store
+
+# Secrets and private data, never committed
+.env
+.env.*
+data/

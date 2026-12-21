@@ -1,6 +1,6 @@
-# Earnings jump vs. normal-day volatility
+# Are options pricing earnings moves right?
 
-[![tests](https://github.com/kanishkraghuvanshi1-rgb/earnings-jump/actions/workflows/tests.yml/badge.svg)](https://github.com/kanishkraghuvanshi1-rgb/earnings-jump/actions/workflows/tests.yml)
+[![tests](https://github.com/kanishkraghuvanshi1-rgb/earnings-implied-move/actions/workflows/tests.yml/badge.svg)](https://github.com/kanishkraghuvanshi1-rgb/earnings-implied-move/actions/workflows/tests.yml)
 [![python](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
@@ -182,7 +182,7 @@ python3 -m venv .venv && source .venv/bin/activate && pip install -r requirement
 ```
 
 ```bash
-python -m earnings_jump.main
+python -m earnings_implied_move.main
 ```
 
 The first run downloads from Yahoo and caches everything to `cache_data/*.csv`,
@@ -190,7 +190,7 @@ so every run after that reads the cache and is instant. Use `--refresh` if you
 want to pull fresh data.
 
 ```bash
-python -m earnings_jump.main --tickers MSFT NVDA --years 8 --window 60 --buffer 5
+python -m earnings_implied_move.main --tickers MSFT NVDA --years 8 --window 60 --buffer 5
 ```
 
 Everything lands in `output/`: `earnings_events.csv`, which has one row per
@@ -211,12 +211,12 @@ synthetic price series.
 
 | path | what it does |
 |---|---|
-| `earnings_jump/data.py` | pulls from yfinance and caches to CSV |
-| `earnings_jump/volatility.py` | the volatility math, written as pure functions |
-| `earnings_jump/events.py` | maps each print onto the sessions that bracket it, builds the event table |
-| `earnings_jump/analysis.py` | distribution stats, bootstrap CIs, maturity regression |
-| `earnings_jump/plots.py` | the histogram and the ratio-over-time facets |
-| `earnings_jump/main.py` | CLI |
+| `earnings_implied_move/data.py` | pulls from yfinance and caches to CSV |
+| `earnings_implied_move/volatility.py` | the volatility math, written as pure functions |
+| `earnings_implied_move/events.py` | maps each print onto the sessions that bracket it, builds the event table |
+| `earnings_implied_move/analysis.py` | distribution stats, bootstrap CIs, maturity regression |
+| `earnings_implied_move/plots.py` | the histogram and the ratio-over-time facets |
+| `earnings_implied_move/main.py` | CLI |
 | `tests/` | hand-checked volatility math, plus the session-bracketing edge cases |
 | `output/` | the event table and the two charts, committed so the results are readable without running anything |
 | `cache_data/` | cached Yahoo pulls, gitignored because the first run rebuilds them |

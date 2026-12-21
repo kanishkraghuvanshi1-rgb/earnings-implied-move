@@ -1,4 +1,4 @@
-"""Volatility math for the earnings-jump study.
+"""Volatility math for the earnings move study.
 
 The model behind all of this: a stock's price path is a *diffusion* (many
 small, roughly independent daily increments) punctuated by *jumps* at

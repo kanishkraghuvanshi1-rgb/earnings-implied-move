@@ -1,5 +1,5 @@
 [project]
-name = "earnings-jump"
+name = "earnings-implied-move"
 version = "0.1.0"
 description = "Measures how far stocks move on earnings days relative to their normal daily volatility"
 readme = "README.md"
@@ -23,7 +23,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["earnings_jump"]
+packages = ["earnings_implied_move"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

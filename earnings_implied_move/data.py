@@ -1,4 +1,4 @@
-"""Data loading for the earnings-jump study.
+"""Data loading for the earnings move study.
 
 Pulls daily OHLCV bars and historical earnings-announcement dates from
 Yahoo Finance via `yfinance`, and caches both to local CSVs so repeat

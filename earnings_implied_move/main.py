@@ -1,7 +1,7 @@
 """CLI: pull the data, measure every earnings jump, report, plot.
 
-    python -m earnings_jump.main
-    python -m earnings_jump.main --tickers MSFT NVDA --refresh
+    python -m earnings_implied_move.main
+    python -m earnings_implied_move.main --tickers MSFT NVDA --refresh
 """
 from __future__ import annotations
 
