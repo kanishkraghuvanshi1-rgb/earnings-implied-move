@@ -243,6 +243,8 @@ Run the study. This makes the tables, the charts and the numbers in this README:
 python -m earnings_implied_move.main
 ```
 
+The tables are also saved as an Excel file, `output/study_results.xlsx`.
+
 The first run downloads the data and saves it in `cache_data/`. Add `--refresh`
 to download it again.
 

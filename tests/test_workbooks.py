@@ -7,7 +7,9 @@ import pandas as pd
 import pytest
 from openpyxl import load_workbook
 
-from earnings_implied_move import preview, workbooks
+from earnings_implied_move import backtest, preview, workbooks
+from earnings_implied_move.main import DEFAULT_OUTPUT_DIR
+from tests.test_backtest import PAST, _straddles, _table
 from tests.test_preview import _history, _row
 
 HEADERS = [
@@ -104,3 +106,55 @@ def test_saving_the_same_numbers_again_keeps_the_file(tmp_path: Path) -> None:
     before = _preview_file(tmp_path, [_row()]).read_bytes()
     assert _preview_file(tmp_path, [_row()]).read_bytes() == before
     assert _preview_file(tmp_path, [_row(implied_move=0.01)]).read_bytes() != before
+
+
+STUDY_SHEETS = [
+    "Earnings moves", "Spread of jump ratios", "Range for the average", "Extra variance", "Trend over time",
+    "Older vs newer reports", "Baseline choices",
+]
+
+
+def _copy_results(folder: Path) -> None:
+    for name in ("earnings_events.csv", "baseline_checks.csv"):
+        (folder / name).write_bytes((DEFAULT_OUTPUT_DIR / name).read_bytes())
+
+
+def test_study_file_has_the_right_sheets_and_format(tmp_path: Path) -> None:
+    _copy_results(tmp_path)
+    book = load_workbook(workbooks.write_study(tmp_path))
+    assert book.sheetnames == [*STUDY_SHEETS, "How to read this"]
+    sheet = book["Earnings moves"]
+    assert _values(sheet)[0] == [
+        "Stock", "Reports", "Average move", "Median move", "Average jump ratio", "Median jump ratio",
+    ]
+    assert _values(sheet)[-1][0] == "ALL"
+    for name in STUDY_SHEETS:
+        assert all(cell.font.bold for cell in book[name][1])
+        assert book[name].freeze_panes == "A2"
+        assert book[name].auto_filter.ref
+
+
+def test_saved_study_file_matches_the_saved_results(tmp_path: Path) -> None:
+    _copy_results(tmp_path)
+    saved = load_workbook(DEFAULT_OUTPUT_DIR / workbooks.STUDY_NAME)
+    fresh = load_workbook(workbooks.write_study(tmp_path))
+    for name in STUDY_SHEETS:
+        for old, new in zip(_values(saved[name]), _values(fresh[name]), strict=True):
+            for a, b in zip(old, new, strict=True):
+                assert a == (pytest.approx(b, rel=1e-6, abs=1e-9) if isinstance(b, float) else b)
+
+
+def test_study_file_only_has_backtest_totals(tmp_path: Path) -> None:
+    _copy_results(tmp_path)
+    table = _table([*PAST, 3.0, 1.0, 5.0])
+    source = tmp_path / "bloomberg_straddles.csv"
+    _straddles(table, [8, 9, 10], 5.4321).to_csv(source, index=False)
+    backtest.run(table, tmp_path, source)
+
+    book = load_workbook(workbooks.write_study(tmp_path))
+    totals = _values(book["Straddle backtest"])
+    # One row for each strategy, for the stock and for everything together.
+    assert len(totals) == 1 + 2 * len(backtest.STRATEGIES)
+    assert not any("date" in str(title).lower() or "price" in str(title).lower() for title in totals[0])
+    cells = [cell for sheet in book for row in _values(sheet) for cell in row if isinstance(cell, float)]
+    assert not any(cell == pytest.approx(private) for cell in cells for private in (5.4321, 0.054321))

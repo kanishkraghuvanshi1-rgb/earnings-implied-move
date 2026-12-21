@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, backtest, data, events, plots, readme, timing, volatility
+from . import analysis, backtest, data, events, plots, readme, timing, volatility, workbooks
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 
@@ -78,7 +78,9 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
     plots.plot_ratio_over_time(table, args.output_dir / "jump_ratio_over_time.png")
     plots.plot_average_move(table, args.output_dir / "average_move_by_stock.png")
     backtest.run(table, args.output_dir, args.straddles)
+    workbooks.write_study(args.output_dir, args.resamples, args.seed)
     print(f"\nSaved the tables and charts to {args.output_dir}")
+    print(f"Excel file: {args.output_dir / workbooks.STUDY_NAME}")
 
     # The README describes the standard run, so a custom one leaves it alone.
     usual = parse_args([])

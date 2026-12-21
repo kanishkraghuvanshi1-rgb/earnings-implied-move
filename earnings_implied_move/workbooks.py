@@ -12,7 +12,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from . import cards
+from . import analysis, backtest, cards
 
 PERCENT = "0.0%"
 POINTS = '+0.0" pts";-0.0" pts";0.0" pts"'
@@ -29,6 +29,7 @@ _MAX_WIDTH = 90
 GAP_TO_COLOR = 1.0
 
 HELP_SHEET = "How to read this"
+STUDY_NAME = "study_results.xlsx"
 
 # Name, number format, and one sentence saying what it means.
 SUMMARY_COLUMNS: list[tuple[str, str | None, str]] = [
@@ -223,3 +224,110 @@ def write_preview(path: Path, rows: list[dict], short: list[str], full: list[lis
                 value.number_format = "#,##0.00" if is_price else PERCENT
             value.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
     return save(workbook, path)
+
+
+# One entry per sheet of the study file: sheet name, what it shows, and its
+# columns as (column in the table, name in Excel, number format).
+_RATIO = '0.0"x"'
+_STOCK = ("ticker", "Stock", None)
+_REPORTS = ("n", "Reports", WHOLE)
+STUDY_SHEETS: dict[str, tuple[str, list[tuple[str, str, str | None]]]] = {
+    "Earnings moves": (
+        "How far each stock moves on a report, up or down. The jump ratio compares that with a normal day.",
+        [_STOCK, _REPORTS, ("avg_move", "Average move", PERCENT), ("median_move", "Median move", PERCENT),
+         ("avg_ratio", "Average jump ratio", _RATIO), ("median_ratio", "Median jump ratio", _RATIO)],
+    ),
+    "Spread of jump ratios": (
+        "How much reports differ. Half of them land between the 25th and 75th percentile.",
+        [_STOCK, _REPORTS, ("mean", "Average", _RATIO), ("median", "Median", _RATIO),
+         ("p25", "25th percentile", _RATIO), ("p75", "75th percentile", _RATIO), ("min", "Smallest", _RATIO),
+         ("max", "Biggest", _RATIO)],
+    ),
+    "Range for the average": (
+        "How far off each average jump ratio could be just because of which reports are in the data.",
+        [_STOCK, _REPORTS, ("mean", "Average jump ratio", _RATIO), ("ci_low", "95% range, low end", _RATIO),
+         ("ci_high", "95% range, high end", _RATIO)],
+    ),
+    "Extra variance": (
+        "What earnings adds on top of a normal day, turned back into a move. The biggest moves pull it up, "
+        "so it is not what a straddle has to earn back.",
+        [_STOCK, _REPORTS, ("extra_as_move", "Extra variance as a move", PERCENT),
+         ("avg_move", "Average move", PERCENT),
+         ("share_above_normal_day", "Reports above 1 sigma", "0%")],
+    ),
+    "Trend over time": (
+        "Whether a stock's jump ratio is rising or falling. A trend only holds up if its p-value is below "
+        "0.05 divided by the number of stocks. Otherwise it could be luck.",
+        [_STOCK, _REPORTS, ("slope_per_report", "Change in ratio per report", "+0.000;-0.000;0.000"),
+         ("r_squared", "R²", "0.00"), ("p_value", "p-value", "0.000"), ("holds_up", "Holds up?", None)],
+    ),
+    "Older vs newer reports": (
+        "Each stock's older half of reports against its newer half. Volatility is a yearly number.",
+        [_STOCK, ("first_n", "Older reports", WHOLE), ("second_n", "Newer reports", WHOLE),
+         ("first_avg_move", "Average move, older", PERCENT),
+         ("second_avg_move", "Average move, newer", PERCENT),
+         ("first_avg_vol", "Normal volatility, older", PERCENT),
+         ("second_avg_vol", "Normal volatility, newer", PERCENT)],
+    ),
+    "Baseline choices": (
+        "The same study with other ways of picking normal days. The project uses a 5-day gap with past "
+        "earnings days left out.",
+        [("gap_days", "Gap in days", WHOLE), ("past_reports_left_out", "Past earnings days left out?", None),
+         ("reports", "Reports", WHOLE), ("avg_ratio", "Average jump ratio", '0.00"x"'),
+         ("median_ratio", "Median jump ratio", '0.00"x"'),
+         ("reports_with_past_report_in_window", "Reports with a past report in the window", WHOLE)],
+    ),
+    "Straddle backtest": (
+        "Totals for each strategy on past option prices. Profit is a % of the stock price.",
+        [_STOCK, ("strategy", "Strategy", None), ("reports", "Reports", WHOLE),
+         ("moved_more", "Beat the implied move", WHOLE), ("hit_rate", "Hit rate", "0%"),
+         ("avg_pnl", "Average profit", PERCENT), ("avg_pnl_low", "95% range, low end", PERCENT),
+         ("avg_pnl_high", "95% range, high end", PERCENT), ("worst_loss", "Worst loss", PERCENT)],
+    ),
+}
+
+
+def study_tables(output_dir: Path, resamples: int = 10_000, seed: int = 0) -> dict[str, pd.DataFrame]:
+    """The study's tables, built from its saved results. The backtest is only there if it has run."""
+    events = pd.read_csv(
+        output_dir / "earnings_events.csv", float_precision="round_trip", parse_dates=["event_date"]
+    )
+    tables = {
+        "Earnings moves": analysis.move_stats(events),
+        "Spread of jump ratios": analysis.distribution_stats(events),
+        "Range for the average": analysis.bootstrap_table(events, n_resamples=resamples, seed=seed),
+        "Extra variance": analysis.excess_variance_summary(events),
+        "Trend over time": analysis.trend_table(events),
+        "Older vs newer reports": analysis.halves_table(events),
+    }
+    tables = {name: table.reset_index() for name, table in tables.items()}
+    tables["Baseline choices"] = pd.read_csv(output_dir / "baseline_checks.csv", float_precision="round_trip")
+    totals = output_dir / backtest.SUMMARY_NAME
+    if totals.exists():
+        table = pd.read_csv(totals, float_precision="round_trip")
+        tables["Straddle backtest"] = table.assign(strategy=table["strategy"].map(backtest.STRATEGIES))
+    return tables
+
+
+def write_study(output_dir: Path, resamples: int = 10_000, seed: int = 0) -> Path:
+    """Save the study's main tables to study_results.xlsx."""
+    workbook = Workbook()
+    workbook.remove(workbook.active)
+    tables = study_tables(output_dir, resamples, seed)
+    for name, table in tables.items():
+        columns = STUDY_SHEETS[name][1]
+        rows = table[[key for key, _, _ in columns]].astype(object).values.tolist()
+        # Whole numbers can come back as 31.0 when a table mixes types.
+        rows = [
+            [int(v) if column[2] == WHOLE else v for v, column in zip(row, columns, strict=True)]
+            for row in rows
+        ]
+        write_table(workbook.create_sheet(name), [title for _, title, _ in columns], rows,
+                    [number_format for _, _, number_format in columns])
+    write_help(workbook, [
+        *((name, STUDY_SHEETS[name][0]) for name in tables),
+        ("Normal day", "One standard deviation of a stock's moves on ordinary days, also called 1 sigma."),
+        ("Jump ratio", "The earnings move divided by a normal day."),
+        (analysis.POOLED_LABEL, "All stocks together."),
+    ])
+    return save(workbook, output_dir / STUDY_NAME)
