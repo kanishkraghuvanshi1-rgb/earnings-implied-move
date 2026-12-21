@@ -53,6 +53,9 @@ def render(row: dict, warnings: list[str]) -> str:
         ("Options-implied move", f"**{_pct(row['implied_move'])}**"),
         ("Expected from history, median-based", _pct(row["expected_move_median"])),
         ("Expected from history, average-based", _pct(row["expected_move_average"])),
+        ("Same two without the biggest normal day, median / average",
+         f"{_pct(row['expected_move_median_without_biggest_day'])} / "
+         f"{_pct(row['expected_move_average_without_biggest_day'])}"),
         ("Usual range (25th to 75th percentile)",
          f"{_pct(row['expected_move_low'])} to {_pct(row['expected_move_high'])}"),
         (f"Last {row['recent_reports']} reports, median / average move",
@@ -65,11 +68,14 @@ def render(row: dict, warnings: list[str]) -> str:
          f"{_pct(row['last_4_average'])} / {_pct(row['previous_4_average'])}"),
         ("Normal volatility now / usual level (yearly)",
          f"{_pct(row['baseline_vol'])} / {_pct(row['usual_baseline_vol'])}"),
+        ("Normal volatility now without its biggest day",
+         f"{_pct(row['baseline_vol_without_biggest_day'])} (leaves out "
+         f"{_pct(row['biggest_normal_day_move'], sign=True)} on {row['biggest_normal_day']})"),
         ("Biggest move in the data",
          f"{_pct(row['biggest_move'], sign=True)} on {row['biggest_move_date']}"),
     ]
     if row.get("priced_reports"):
-        lines.insert(7, ("Moved more than options priced at the time",
+        lines.insert(8, ("Moved more than options priced at the time",
                          f"{row['beat_priced_at_the_time']} of last {row['priced_reports']}"))
     table = "\n".join(f"| {name} | {value} |" for name, value in lines)
     notes = "".join(f"> **Careful:** {w}\n>\n" for w in warnings).removesuffix(">\n")

@@ -134,6 +134,14 @@ class TestBaselineWindow:
             vol.baseline_window_returns(returns, returns.index[-1], buffer=-1)
 
 
+class TestWithoutBiggestDay:
+    def test_drops_one_day_whichever_way_it_moved(self) -> None:
+        returns = _series([0.01, -0.08, 0.05, -0.01])
+        rest, day = vol.without_biggest_day(returns)
+        assert list(rest) == [0.01, 0.05, -0.01]
+        assert day == returns.index[1]
+
+
 class TestExpectedMove:
     def test_annual_vol_to_one_day_sigma(self) -> None:
         # 32% annual vol -> 0.32 / sqrt(252) = 0.32 / 15.8745078664 = 0.0201581052

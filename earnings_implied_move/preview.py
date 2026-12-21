@@ -135,10 +135,10 @@ def fetch_quote(ticker: str, report: timing.ReportTime, last_close: float) -> Op
     return at_the_money(chain.calls, chain.puts, float(spot), expiry)
 
 
-def current_baseline(
+def current_window(
     ticker: str, prices: pd.DataFrame, earnings: pd.DataFrame, now: pd.Timestamp
-) -> float:
-    """Normal yearly volatility as of now, with the same rules as the study.
+) -> pd.Series:
+    """Daily returns on the normal days as of now, with the same rules as the study.
 
     That means 60 normal days, no earlier earnings days, and the last 5
     trading days left out.
@@ -146,7 +146,7 @@ def current_baseline(
     close = events.clean_close(prices)
     sessions = pd.DatetimeIndex(close.index)
     anchor = max(sessions[-1], now.normalize())
-    return vol.baseline_vol(
+    return vol.baseline_window_returns(
         vol.log_returns(close), anchor, skip_dates=events.reaction_days(ticker, sessions, earnings)
     )
 
@@ -165,11 +165,15 @@ def build_preview(
     `straddles` is the private file of past option prices, if there is one.
     """
     history = pd.DataFrame(events.build_events_for_ticker(ticker, prices, earnings))
-    baseline = current_baseline(ticker, prices, earnings, now)
+    window = current_window(ticker, prices, earnings, now)
+    baseline = vol.realized_vol(window)
     if history.empty or not baseline > 0:
         raise PreviewError("not enough price history")
 
     normal_day = vol.expected_one_day_move(baseline)
+    calmer_window, biggest_day = vol.without_biggest_day(window)
+    calmer_vol = vol.realized_vol(calmer_window)
+    calmer_day = vol.expected_one_day_move(calmer_vol)
     ratios, moves = history["jump_ratio"], history["realized_move"]
     recent = moves.tail(RECENT_REPORTS)
     implied = quote.straddle_price / quote.spot
@@ -198,6 +202,8 @@ def build_preview(
         "expected_move_average": normal_day * float(ratios.mean()),
         "expected_move_low": normal_day * float(ratios.quantile(0.25)),
         "expected_move_high": normal_day * float(ratios.quantile(0.75)),
+        "expected_move_median_without_biggest_day": calmer_day * float(ratios.median()),
+        "expected_move_average_without_biggest_day": calmer_day * float(ratios.mean()),
         "recent_reports": len(recent),
         "recent_median_move": float(recent.median()),
         "recent_average_move": float(recent.mean()),
@@ -210,6 +216,9 @@ def build_preview(
         "last_4_average": float(moves.iloc[-4:].mean()) if enough else float("nan"),
         "previous_4_average": float(moves.iloc[-8:-4].mean()) if enough else float("nan"),
         "baseline_vol": baseline,
+        "baseline_vol_without_biggest_day": calmer_vol,
+        "biggest_normal_day": biggest_day.strftime("%Y-%m-%d"),
+        "biggest_normal_day_move": float(np.expm1(window[biggest_day])),
         "usual_baseline_vol": usual_vol,
         "biggest_move": float(biggest["signed_move"]),
         "biggest_move_date": biggest["event_date"].strftime("%Y-%m-%d"),
@@ -247,12 +256,15 @@ def _summary(rows: list[dict]) -> str:
         "implied": pct(r["implied_move"]),
         "exp. median": pct(r["expected_move_median"]),
         "exp. average": pct(r["expected_move_average"]),
+        "same w/o big day": f"{pct(r['expected_move_median_without_biggest_day'])}/"
+                            f"{pct(r['expected_move_average_without_biggest_day'])}",
         "range": f"{pct(r['expected_move_low'])}-{pct(r['expected_move_high'])}",
         f"last {RECENT_REPORTS} med/avg": f"{pct(r['recent_median_move'])}/{pct(r['recent_average_move'])}",
         "all med/avg": f"{pct(r['all_median_move'])}/{pct(r['all_average_move'])}",
         "beat implied": f"{r['recent_above_implied']} of {r['recent_reports']}",
         "last 4/prev 4": f"{pct(r['last_4_average'])}/{pct(r['previous_4_average'])}",
-        "vol now/usual": f"{r['baseline_vol']:.0%}/{r['usual_baseline_vol']:.0%}",
+        "vol now/w/o big day/usual": f"{r['baseline_vol']:.0%}/{r['baseline_vol_without_biggest_day']:.0%}/"
+                                     f"{r['usual_baseline_vol']:.0%}",
         "biggest": f"{r['biggest_move']:+.1%} {r['biggest_move_date']}",
     } for r in rows]).to_string(index=False)
 

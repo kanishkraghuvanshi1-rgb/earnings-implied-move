@@ -131,10 +131,12 @@ stock price is the implied move. Next to it the preview shows:
 - the move history points to: today's normal day times the stock's past jump
   ratios. There is a median-based number, an average-based number, and a range
   from the 25th to the 75th percentile
+- the same two numbers without the biggest day among the 60 normal days, so one
+  odd jump doesn't inflate them
 - the median and average move over the last 8 reports and over all of them
 - how many of the last 8 reports moved more than today's implied move
 - the average of the last 4 reports against the 4 before
-- normal volatility now against its usual level
+- normal volatility now against its usual level, and without its biggest day
 - the biggest move in the data and its date
 
 It warns when the report is more than 7 days away or the first expiry is more
@@ -215,6 +217,9 @@ corrected in `timing.py`, with a link to the company's own page.
   report. A straddle's average payoff depends on the average move, which is
   usually higher, so comparing the median with the implied move leans toward
   selling.
+- **Leaving out the biggest day can go too far.** The past jump ratios are measured
+  with every normal day included, so the expected move without the biggest day
+  leans a little low.
 - **The profit and loss is simple.** It ignores trading costs and any time value
   left in the options after the report.
 - **The data is free Yahoo data.** Dates, times and option quotes can be wrong.

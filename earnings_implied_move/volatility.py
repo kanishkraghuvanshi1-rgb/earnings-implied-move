@@ -89,6 +89,16 @@ def baseline_vol(
     return realized_vol(win, trading_days=trading_days)
 
 
+def without_biggest_day(window_returns: pd.Series) -> tuple[pd.Series, pd.Timestamp]:
+    """Drop the one day with the largest move, up or down. Also returns its date.
+
+    One huge day can make every other day in the window look more volatile
+    than it was. Nothing takes its place, so 60 days become 59.
+    """
+    day = window_returns.abs().idxmax()
+    return window_returns.drop(day), day
+
+
 def expected_one_day_move(annual_vol: float, trading_days: int = TRADING_DAYS_PER_YEAR) -> float:
     """The size of a normal day: one standard deviation ("1 sigma").
 

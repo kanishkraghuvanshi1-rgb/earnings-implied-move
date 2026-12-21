@@ -108,9 +108,31 @@ def test_expected_moves_are_the_normal_day_times_past_ratios() -> None:
 def test_current_baseline_ignores_the_last_earnings_move() -> None:
     prices, earnings, now = _history()
     plain = vol.baseline_vol(vol.log_returns(prices["Close"]), now.normalize())
-    current = preview.current_baseline("AAA", prices, earnings, now)
+    current = vol.realized_vol(preview.current_window("AAA", prices, earnings, now))
     assert plain > current * 1.3
     assert current == pytest.approx(0.01 * np.sqrt(252), rel=0.02)
+
+
+def test_one_big_normal_day_only_affects_the_plain_numbers() -> None:
+    prices, earnings, now = _history()
+    report = preview.next_report("AAA", earnings, now)
+    quote = preview.OptionQuote(100.0, report.day + pd.Timedelta(days=1), 100.0, 6.5, False)
+    calm = preview.build_preview("AAA", prices, earnings, report, quote, now)
+    # A 30% fall on an ordinary day, 20 trading days ago.
+    jump_day = prices.index[-20]
+    prices.loc[jump_day:, "Close"] *= 0.70
+    row = preview.build_preview("AAA", prices, earnings, report, quote, now)
+
+    assert row["biggest_normal_day"] == jump_day.strftime("%Y-%m-%d")
+    assert row["biggest_normal_day_move"] < -0.28
+    assert row["baseline_vol"] > 3 * calm["baseline_vol"]
+    assert row["baseline_vol_without_biggest_day"] == pytest.approx(calm["baseline_vol"], rel=0.02)
+    # Same past ratios, only today's normal day changes.
+    shrink = row["baseline_vol_without_biggest_day"] / row["baseline_vol"]
+    for kind in ("median", "average"):
+        with_it = row[f"expected_move_{kind}"]
+        assert row[f"expected_move_{kind}_without_biggest_day"] == pytest.approx(with_it * shrink)
+    assert f"on {row['biggest_normal_day']})" in cards.render(row, [])
 
 
 def test_warnings_for_far_reports_far_expiries_and_old_prices() -> None:
