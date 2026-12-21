@@ -28,7 +28,7 @@ from pandas.tseries.holiday import (
     sunday_to_monday,
 )
 
-from . import backtest, cards, data, events, timing
+from . import backtest, cards, data, events, readme, timing
 from . import volatility as vol
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -296,6 +296,8 @@ def run(args: argparse.Namespace, now: pd.Timestamp | None = None) -> list[dict]
             print(f"{'Created' if created else 'Already exists, left as it is:'} {path}")
     if wanted:
         cards.write_summary(args.calls_dir)
+        if args.calls_dir == cards.DEFAULT_CALLS_DIR:
+            readme.update()
     return rows
 
 

@@ -1,8 +1,7 @@
-"""Tests for mapping an announcement onto the two closes that bracket it.
+"""Tests for picking the two closes around a report.
 
-Getting BMO/AMC backwards is the classic way to silently destroy this
-measurement, so the bracketing is pinned down on a synthetic calendar
-where the right answer is obvious by inspection.
+Mixing up before-open and after-close reports would measure the wrong day,
+so this uses a small made-up calendar where the right answer is easy to see.
 """
 from __future__ import annotations
 
@@ -73,7 +72,7 @@ class TestBracketingSessions:
         assert self.sessions[bmo_after] == pd.Timestamp("2024-05-13")
 
     def test_no_session_after_the_print_is_unusable(self) -> None:
-        # An AMC print on the last day we have prices for: the reaction
+        # An after-close report on the last day we have prices for: the reaction
         # hasn't been observed yet, so there is nothing to measure.
         assert events._bracketing_sessions(self.sessions, pd.Timestamp("2024-05-13"), "AMC") is None
 
@@ -87,7 +86,7 @@ class TestBuildEventsForTicker:
         sessions = prices.index
         event_day = sessions[150]
 
-        # Plant a clean +12% gap on the session after an AMC print, and
+        # Plant a clean +12% gap on the session after an after-close report, and
         # carry it through the rest of the series so it reads as a re-rating.
         prices.loc[sessions[151]:, "Close"] *= 1.12
 
@@ -105,7 +104,7 @@ class TestBuildEventsForTicker:
         expected_move = abs(ev.close_after / ev.close_before - 1)
         assert ev.realized_move == pytest.approx(expected_move, abs=1e-12)
         assert ev.realized_move > 0.10
-        assert ev.jump_ratio > 5.0  # a 12% gap against a ~0.5%/day tape
+        assert ev.jump_ratio > 5.0  # a 12% gap when normal days move about 0.5%
         assert ev.excess_jump_variance == pytest.approx(
             ev.realized_move**2 - ev.expected_move**2, abs=1e-15
         )

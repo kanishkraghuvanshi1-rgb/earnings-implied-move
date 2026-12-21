@@ -5,196 +5,265 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ruff](https://img.shields.io/badge/lint-ruff-261230)](https://github.com/astral-sh/ruff)
 
-Before a company reports, the options market is already quoting a price on how
-far the stock is going to move. Judging whether that price is fair needs a
-reference point: how far the stock actually tends to move when it reports.
+<!-- auto:summary -->
+Across 372 earnings reports from 12 large AI-related stocks (April 2019 to December 2026), the average move was **5.9%** up or down and the median was **4.8%**. Compared with a normal day for the same stock, the average report was 2.9x as big and the median report 2.3x. No stock has a trend that holds up after testing 12 of them, so any change over time could be luck.
+<!-- /auto:summary -->
 
-This measures that, across 186 earnings reports from six mega-cap tech names
-between 2019 and 2026. The short answer is about 2.3 times a normal trading
-day, and for these names it has not been getting smaller.
+Before a report, option prices show how big a move traders are paying for. This
+is called the implied move. This project measures how far each stock really
+moves on earnings, puts that next to the implied move before the next report,
+and keeps score of the calls made from it.
 
-## Why this matters for trading
+<!-- auto:calls -->
+<!-- /auto:calls -->
 
-An option priced into an earnings date is a bet about how far the stock will
-travel. Someone is selling that move and someone is buying it, and one of them
-is wrong. Working out which side looks mispriced takes two things: what the
-market is charging going in, and what the stock has actually tended to do.
+## What the study found
 
-The second half is what this measures, and the gap is larger than most people
-assume. A stock normally drifts around in small steps, and you can describe that
-with one number: its normal daily move. An earnings print does not work that
-way. The company puts out news that has nothing to do with yesterday's trading,
-and the stock re-prices in one jump. The typical print in this sample moved the
-stock **2.3 times** a normal day. The average was **2.7 times**, and the biggest
-was 14 times.
+The earnings move is how far the stock went from the last close before the
+report to the first close after it, up or down. The **jump ratio** divides that
+by the size of a normal day for that stock at that time. A normal day here means
+one standard deviation of its daily moves, also called 1 sigma. A ratio of 3
+means the stock moved three normal days' worth at once.
 
-Three things fall out of that:
+<!-- auto:moves -->
+| stock | reports | average move | median move | average jump ratio | 95% range | median jump ratio |
+| --- | --- | --- | --- | --- | --- | --- |
+| INTC | 31 | 9.5% | 8.1% | 4.4x | 3.4 to 5.5 | 4.2x |
+| META | 31 | 8.9% | 6.3% | 4.4x | 3.3 to 5.6 | 3.0x |
+| ORCL | 31 | 8.2% | 6.7% | 4.6x | 3.3 to 6.1 | 3.5x |
+| AMD | 31 | 6.4% | 6.2% | 2.1x | 1.6 to 2.6 | 2.2x |
+| AMZN | 31 | 5.9% | 6.2% | 3.3x | 2.5 to 4.1 | 2.6x |
+| AVGO | 31 | 5.7% | 3.8% | 2.6x | 1.9 to 3.4 | 2.0x |
+| GOOGL | 31 | 5.5% | 5.0% | 3.4x | 2.6 to 4.1 | 2.9x |
+| NVDA | 31 | 5.5% | 4.0% | 2.1x | 1.4 to 3.1 | 1.2x |
+| ASML | 31 | 4.6% | 4.2% | 2.0x | 1.5 to 2.6 | 2.0x |
+| MSFT | 31 | 4.0% | 3.3% | 2.7x | 2.0 to 3.4 | 2.3x |
+| TSM | 31 | 3.5% | 3.1% | 1.7x | 1.3 to 2.1 | 1.4x |
+| AAPL | 31 | 3.2% | 2.4% | 2.0x | 1.4 to 2.6 | 1.5x |
+| **all** | **372** | **5.9%** | **4.8%** | **2.9x** | **2.7 to 3.2** | **2.3x** |
+<!-- /auto:moves -->
 
-- **A normal-day volatility number underprices the earnings day.** Anything that
-  quotes risk off trailing volatility — a position limit, a stop, a margin
-  estimate, a quick options screen — is reading the wrong number on the one day
-  of the quarter that moves the most.
-- **The gap is not shrinking.** The obvious intuition is that a company becomes
-  more predictable as it matures and gets more analyst coverage, so its earnings
-  surprises should get smaller. That is not what happened here. Four of these six
-  names moved in the opposite direction.
-- **How much it matters depends a lot on the name.** META averaged 3.8 times a
-  normal day and AAPL only 1.9. One blanket assumption about "the earnings move"
-  across a book would be wrong at both ends.
+The 95% range shows how far the average ratio could be off just because of which
+reports happened to be in the data. It comes from picking reports at random from
+the real ones thousands of times and averaging each batch (a bootstrap).
 
-## Results — 186 events, 6 tickers, 2019-01 to 2026-08
+![Bar chart of the average earnings move for each stock](output/average_move_by_stock.png)
 
-| ticker | n | mean | median | p25 | p75 | max |
-|---|---|---|---|---|---|---|
-| AAPL | 31 | 1.94 | 1.49 | 0.72 | 2.88 | 6.62 |
-| AMZN | 31 | 3.08 | 2.39 | 1.47 | 4.78 | 8.61 |
-| GOOGL | 31 | 2.88 | 2.76 | 1.48 | 4.04 | 6.47 |
-| META | 31 | 3.81 | 2.94 | 1.99 | 4.43 | 14.11 |
-| MSFT | 31 | 2.56 | 2.32 | 1.43 | 3.52 | 7.94 |
-| NVDA | 31 | 2.01 | 1.15 | 0.47 | 2.83 | 9.22 |
-| **pooled** | **186** | **2.71** | **2.29** | **1.09** | **3.70** | **14.11** |
+![Histogram of jump ratios for all reports](output/jump_ratio_histogram.png)
 
-![Distribution of jump ratios across 186 earnings events](output/jump_ratio_histogram.png)
+On an ordinary day a stock's average move, ignoring direction, is about 0.8
+sigma. That is the dotted line. The solid black line is 1 sigma.
 
-The mean sits well above the median because the distribution is skewed hard to
-the right. META's print on 2024-02-02 was a 14-sigma day against its own
-pre-event baseline, and one event like that pulls the mean up on its own. That
-skew is also why I put a bootstrap confidence interval on the mean instead of a
-normal one: earnings returns are fat-tailed, so assuming normality would make
-the interval look tighter than it really is. Resampling 10,000 times gives a 95%
-interval of **2.39 to 3.04** for the pooled mean, and per ticker the intervals
-run from 1.39–2.53 for AAPL up to 2.82–4.95 for META.
+<!-- auto:spread -->
+77% of the reports moved the stock more than 1 sigma. The average is above the median because a few moves are huge. The most extreme one compared with a normal day was Oracle on September 10, 2025: +35.9%, or 15.3x a normal day.
 
-78% of events had positive excess jump variance, and the pooled average of
-0.0047 works out to a standalone jump of about 6.9%. That is roughly what a
-straddle held across the print has to cover beyond an ordinary session.
+Variance is volatility squared. Subtracting a normal day's variance from the earnings day's gives the extra variance earnings adds. Averaged over all reports and turned back into a move, it is **7.5%**. The plain average move is **5.9%**. The first number is higher because squaring gives the biggest moves more weight, so it is not what a straddle has to earn back.
+<!-- /auto:spread -->
 
-## Microsoft's earnings moves got bigger, not smaller
+## Differences between stocks
 
-Microsoft is the clearest story in the sample, and it runs against the intuition
-that a maturing company should get more predictable.
+<!-- auto:differences -->
+One number for "the earnings move" doesn't fit every stock. Intel moved 9.5% on average and Apple only 3.2%.
 
-Across its first eight prints in this window, Microsoft moved an average of
-**2.6%** on earnings day. Across its last eight, it moved **7.0%**. Meanwhile
-its ordinary trading actually got slightly calmer, with a normal day going from
-about 2.0% to 1.6%. So the gap widened from both directions at once: the
-earnings reaction nearly tripled while the quiet days got quieter.
+This table splits each stock's reports into an older and a newer half. Normal volatility is how much the stock moves around on ordinary days, as a yearly number.
 
-What changed is not the volatility, it is what the print is about. Microsoft
-used to report a fairly predictable software business. Now its quarter is read
-as a referendum on AI capex and Azure growth, and the market does not know the
-answer in advance. That is the kind of thing that makes earnings day matter more
-over time, not less.
+| stock | average earnings move, older → newer half | average normal volatility, older → newer half |
+| --- | --- | --- |
+| AAPL | 3.8% → 2.6% | 30% → 24% |
+| AMD | 4.8% → 7.9% | 51% → 52% |
+| AMZN | 5.7% → 6.1% | 31% → 29% |
+| ASML | 3.4% → 5.8% | 39% → 39% |
+| AVGO | 3.4% → 7.9% | 34% → 42% |
+| GOOGL | 5.6% → 5.4% | 28% → 29% |
+| INTC | 7.9% → 11.1% | 31% → 51% |
+| META | 8.5% → 9.2% | 35% → 32% |
+| MSFT | 3.2% → 4.8% | 28% → 23% |
+| NVDA | 4.1% → 6.8% | 48% → 44% |
+| ORCL | 5.9% → 10.3% | 25% → 38% |
+| TSM | 3.0% → 3.9% | 34% → 37% |
 
-The regression picks this up as the only statistically significant trend in the
-whole sample:
+The average move was bigger in the newer half for 10 of 12 stocks. The biggest increase was Broadcom, from 3.4% to 7.9%. These stocks often move together, so this is not 12 separate pieces of evidence.
+<!-- /auto:differences -->
 
-| ticker | slope/event | R² | p |
-|---|---|---|---|
-| AAPL | −0.024 | 0.02 | 0.48 |
-| AMZN | +0.062 | 0.06 | 0.18 |
-| GOOGL | −0.015 | 0.01 | 0.69 |
-| META | +0.043 | 0.02 | 0.50 |
-| MSFT | **+0.115** | **0.30** | **0.001** |
-| NVDA | +0.022 | 0.01 | 0.62 |
+### Are earnings moves changing over time?
 
-![Jump ratio per earnings event by ticker, with fitted trend lines](output/jump_ratio_over_time.png)
+<!-- auto:microsoft -->
+Microsoft has the clearest trend of the group. Its earnings moves grew a lot, from an average of 3.2% in the older half to 4.8% in the newer half, while its normal volatility shrank a little (28% to 23%). The p-value of its trend is 0.010. With 12 stocks tested, the cutoff is 0.0042, so **this trend could be luck**.
+<!-- /auto:microsoft -->
 
-Four of the six slopes are positive, and the two negative ones are small enough
-that I cannot tell them apart from zero. Everywhere other than Microsoft the R²
-is close to zero, which I read as earnings surprise being mostly idiosyncratic.
-Even if a real maturation effect existed, it would show up as a faint trend
-buried under a lot of scatter, and this sample is not big enough to pull it out.
+![Jump ratio of every report over time, one small chart per stock](output/jump_ratio_over_time.png)
 
-One caveat about the sample, which I think is the real limit here: these are six
-mega-cap tech names over a window that contains both COVID and the AI
-re-rating. So this is a study of these six names, not evidence about maturation
-in general. A real test would need names from across the whole size and age
-range, picked in a way that does not quietly select for the ones that survived.
-I would like to run it on a broader universe to see whether the effect shows up
-once the sample is not all mega-cap tech.
+The orange lines are straight lines fitted through each stock's jump ratios. The
+p-value is how often a line that steep would show up by luck if nothing was
+changing. Test enough stocks and one will look good by luck, so a trend only
+counts here if its p-value is below 0.05 divided by the number of stocks. R² is
+the share of the ups and downs that the line explains.
+
+<!-- auto:trend -->
+No stock has a trend that holds up after testing 12 of them, so any change over time could be luck.
+
+| stock | change in ratio per report | R² | p-value | holds up? |
+| --- | --- | --- | --- | --- |
+| MSFT | +0.102 | 0.21 | 0.010 | no |
+| AVGO | +0.055 | 0.05 | 0.226 | no |
+| ASML | +0.033 | 0.04 | 0.287 | no |
+| INTC | -0.060 | 0.03 | 0.349 | no |
+| AMZN | +0.043 | 0.03 | 0.356 | no |
+| META | +0.055 | 0.02 | 0.416 | no |
+| AAPL | -0.029 | 0.02 | 0.420 | no |
+| AMD | +0.025 | 0.02 | 0.432 | no |
+| NVDA | +0.009 | 0.00 | 0.852 | no |
+| ORCL | -0.014 | 0.00 | 0.865 | no |
+| GOOGL | -0.005 | 0.00 | 0.902 | no |
+| TSM | +0.002 | 0.00 | 0.933 | no |
+<!-- /auto:trend -->
+
+<!-- auto:backtest -->
+<!-- /auto:backtest -->
+
+## Previews and call cards
+
+**The preview** looks at each stock's next scheduled report. It takes the
+at-the-money straddle, which is a call plus a put at the strike closest to the
+stock price, on the first expiry after the report. That price divided by the
+stock price is the implied move. Next to it the preview shows:
+
+- the move history points to: today's normal day times the stock's past jump
+  ratios. There is a median-based number, an average-based number, and a range
+  from the 25th to the 75th percentile
+- the median and average move over the last 8 reports and over all of them
+- how many of the last 8 reports moved more than today's implied move
+- the average of the last 4 reports against the 4 before
+- normal volatility now against its usual level
+- the biggest move in the data and its date
+
+It warns when the report is more than 7 days away or the first expiry is more
+than 5 trading days after the report, because then the straddle also pays for
+many normal days and the implied move is too high. It also says when a bid or
+ask was missing and the last trade was used instead.
+
+**A call card** is a page for one report. The code fills in the numbers. The
+judgment is written by hand: the context, an estimate, the call (buy the
+straddle, sell it, or fair), the reasons, what would prove it wrong, and how
+confident the call is.
+
+**Scoring** happens after the report. The code adds the actual move, whether it
+was bigger than the implied move, and a simple profit or loss for the straddle
+buyer: the actual move minus the implied move. A buy call is right if the move
+was bigger than implied, and a sell call is right if it was smaller. A fair call
+is recorded but not counted. The written parts of a card are never changed.
 
 ## Method
 
-For each earnings event:
+For each report:
 
-1. **Baseline volatility** — the annualized standard deviation (ddof=1) of daily
-   log returns over the 60 trading days ending 5 trading days *before* the print.
-2. **Expected 1-day move** = `baseline_vol / sqrt(252)`, which is a one-sigma
-   session.
-3. **Realized earnings move** = `abs(close_after / close_before - 1)`.
-4. **Jump ratio** = realized / expected. A ratio of 4 means the stock moved four
-   times as much as it usually moves in a day.
-5. **Excess jump variance** = `realized^2 - expected^2`, which is the variance
-   the jump adds on top of an ordinary session.
+1. **Normal volatility** is the yearly standard deviation of daily returns over
+   60 normal days, ending 5 trading days before the report.
+2. **A normal day** is that number divided by the square root of 252, the number
+   of trading days in a year. This is 1 sigma.
+3. **The earnings move** is the % change from the last close before the news to
+   the first close after it, ignoring direction.
+4. **The jump ratio** is the earnings move divided by a normal day.
 
-### Why the baseline window stops 5 days before the print
+**Which days count as normal?** A quarter has about 63 trading days, so the 60
+days before a report usually include the previous report. The day a stock reacts
+to earnings is not a normal day, so every earlier one is skipped and an older
+normal day takes its place.
 
-This is the one choice that decides whether the whole measurement means
-anything, because the days right before a print are not normal trading days:
+<!-- auto:baseline -->
+Without that rule, 338 of 372 reports would have an earlier earnings day in their baseline. The average jump ratio would be 2.69 instead of 2.94, and the median 2.21 instead of 2.28.
 
-- **Positioning.** Traders put on earnings bets in the last few sessions, and
-  that order flow moves the stock for reasons that have nothing to do with its
-  normal volatility.
-- **Anticipation and leakage.** Peer earnings, supplier data, channel checks,
-  pre-announcements, and analyst revisions all cluster into the week before the
-  report, so the stock starts drifting toward whatever outcome the market is
-  expecting.
-- **Dealer hedging.** Dealers hedging the options people bought for the print
-  mechanically add to how much the stock moves, or damp it.
+**Why a 5-day gap?** In the days right before a report, traders are placing bets and news about similar companies comes out, so those days may not be normal. Here is the study with and without the gap:
 
-All three push realized volatility in the same direction, which is up. If I left
-those sessions in the baseline, the "normal day" I am dividing by would already
-have part of the earnings risk inside it, and the jump ratio would come out too
-low. I think this matters a lot, because the error runs backwards from what you
-would expect. You would conclude that earnings move stocks *less* than they
-really do, and the reason would be that you let earnings anticipation leak into
-your definition of a quiet day.
+| gap | reports | average jump ratio | median jump ratio |
+| --- | --- | --- | --- |
+| 0 days | 372 | 2.94 | 2.31 |
+| 5 days | 372 | 2.94 | 2.28 |
 
-That is the whole reason for the 5-day buffer.
-`tests/test_volatility.py::test_buffer_actually_changes_the_estimate` checks
-that it does what it is supposed to: I plant a volatility spike in the days
-right before an event, and the unbuffered baseline roughly quadruples while the
-buffered one still only sees the quiet stretch.
+The difference is tiny, so in this data the gap barely matters. It is there as a precaution, not because the results depend on it.
+<!-- /auto:baseline -->
 
-### Which two closes bracket the print
+Dealers, the firms on the other side of many option trades, can also change how
+much a stock moves before a report, because they trade the stock to protect
+themselves. It can go either way. If customers bought options, dealers' hedging
+makes moves bigger. If customers sold options, it makes them smaller.
 
-Yahoo gives the announcement time in exchange-local time. I treat a report at or
-after 12:00 as after the close (AMC) and anything earlier as before the open
-(BMO). This matters because it decides which session actually absorbs the news.
-An AMC print on Tuesday gets measured from Tuesday's close to Wednesday's close,
-but a BMO print on Tuesday gets measured from Monday's close to Tuesday's close.
-If I had these backwards, half the sample would be shifted over by a day and the
-jump would mostly wash out. All six of the default names report AMC, so the BMO
-path is covered by synthetic tests instead.
+**When did the report come out?** A report after Tuesday's close is measured from
+Tuesday's close to Wednesday's close. A report before Tuesday's open is measured
+from Monday's close to Tuesday's close. <!-- auto:sessions -->
+In this data, 308 reports came out after the close and 64 before the open.
+<!-- /auto:sessions -->
 
-Events get skipped when there is not enough clean history before them to build a
-baseline, which is the first quarter or so of the sample, or when the reaction
-session has not happened yet, which is any print that is scheduled but has not
-been reported.
+Yahoo's report times are checked first. A time of exactly midnight, or in the
+middle of the trading day, is not trusted, and the stock's usual timing is used.
+An evening time (6pm or later) counts as before the open the next day, which is
+how overnight reports from TSMC and ASML sometimes show up. A report whose timing
+can't be worked out is listed and left out. Dates that are known to be wrong are
+corrected in `timing.py`, with a link to the company's own page.
+
+## Limits
+
+- **Only large AI-related stocks.** They were picked because they are big and
+  important today, so these results may not fit other companies.
+- **Trends could be luck.** There are only about four reports a year for each
+  stock, and a few huge moves can change an average a lot.
+- **Reports are not independent.** Many of these companies report in the same
+  weeks and react to the same news.
+- **The implied move is slightly too high.** The straddle also covers a few normal
+  days before it expires, not only the report.
+- **The two expected moves answer different questions.** The median is a typical
+  report. A straddle's average payoff depends on the average move, which is
+  usually higher, so comparing the median with the implied move leans toward
+  selling.
+- **The profit and loss is simple.** It ignores trading costs and any time value
+  left in the options after the report.
+- **The data is free Yahoo data.** Dates, times and option quotes can be wrong.
 
 ## Technical details
 
-### Install and run
+### Install
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 ```
 
+### Commands
+
+Run the study. This makes the tables, the charts and the numbers in this README:
+
 ```bash
 python -m earnings_implied_move.main
 ```
 
-The first run downloads from Yahoo and caches everything to `cache_data/*.csv`,
-so every run after that reads the cache and is instant. Use `--refresh` if you
-want to pull fresh data.
+The first run downloads the data and saves it in `cache_data/`. Add `--refresh`
+to download it again.
+
+Preview the next reports, and write call cards for the stocks named:
 
 ```bash
-python -m earnings_implied_move.main --tickers MSFT NVDA --years 8 --window 60 --buffer 5
+python -m earnings_implied_move.preview --cards MSFT NVDA
 ```
 
-Everything lands in `output/`: `earnings_events.csv`, which has one row per
-event, plus the two charts.
+This works best while the market is open, because option quotes after the close
+are often missing. Cards go in `calls/` and the summary table in
+`output/previews/`.
+
+Fill in the results on cards whose report is out:
+
+```bash
+python -m earnings_implied_move.score
+```
+
+Test the straddle rule on past option prices:
+
+```bash
+python -m earnings_implied_move.backtest
+```
+
+This needs `data/bloomberg_straddles.csv` with the columns `ticker`,
+`event_date`, `spot` and `straddle_price` (at-the-money call plus put on the first
+expiry after the report, priced at the close before it). The file is private and
+is not in this repo. Without it, the backtest is skipped.
 
 ### Tests
 
@@ -202,21 +271,31 @@ event, plus the two charts.
 python -m pytest
 ```
 
-47 tests, all offline. The volatility math is checked against hand-computed
-values, and the session-bracketing edge cases (BMO vs AMC, events too close to
-the start of the price history, prints that have not reported yet) run against
-synthetic price series.
+```bash
+ruff check .
+```
 
-### Layout
+The tests use made-up prices, plus real report times for TSMC and ASML, and don't
+need the internet. One of them checks that the numbers in this README match the
+saved results.
+
+### Files
 
 | path | what it does |
 |---|---|
-| `earnings_implied_move/data.py` | pulls from yfinance and caches to CSV |
-| `earnings_implied_move/volatility.py` | the volatility math, written as pure functions |
-| `earnings_implied_move/events.py` | maps each print onto the sessions that bracket it, builds the event table |
-| `earnings_implied_move/analysis.py` | distribution stats, bootstrap CIs, maturity regression |
-| `earnings_implied_move/plots.py` | the histogram and the ratio-over-time facets |
-| `earnings_implied_move/main.py` | CLI |
-| `tests/` | hand-checked volatility math, plus the session-bracketing edge cases |
-| `output/` | the event table and the two charts, committed so the results are readable without running anything |
-| `cache_data/` | cached Yahoo pulls, gitignored because the first run rebuilds them |
+| `earnings_implied_move/data.py` | downloads prices and report dates and saves them |
+| `earnings_implied_move/timing.py` | works out if a report was before the open or after the close |
+| `earnings_implied_move/volatility.py` | the volatility maths |
+| `earnings_implied_move/events.py` | builds the table with one row per report |
+| `earnings_implied_move/analysis.py` | averages, ranges, trends and baseline checks |
+| `earnings_implied_move/plots.py` | the charts |
+| `earnings_implied_move/main.py` | runs the study |
+| `earnings_implied_move/preview.py` | compares the implied move with history for the next reports |
+| `earnings_implied_move/cards.py` | reads and writes call cards |
+| `earnings_implied_move/score.py` | fills in results on call cards |
+| `earnings_implied_move/backtest.py` | tests the straddle rule |
+| `earnings_implied_move/readme.py` | writes the results into this README |
+| `tests/` | the tests |
+| `output/` | saved tables and charts |
+| `calls/` | call cards, once there are any |
+| `cache_data/`, `data/` | downloaded and private data, not in the repo |

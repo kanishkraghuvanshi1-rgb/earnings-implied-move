@@ -103,7 +103,7 @@ class TestBaselineWindow:
 
     def test_buffer_actually_changes_the_estimate(self) -> None:
         # The financial point of the buffer: a vol spike in the 5 sessions
-        # before the print must NOT enter the baseline. Quiet 0.5% moves,
+        # before the report must NOT enter the baseline. Quiet 0.5% moves,
         # then a violent run-up right before the event.
         quiet = [0.005, -0.005] * 10  # 20 quiet sessions
         runup = [0.06, -0.05, 0.07, -0.06, 0.05]  # 5 turbulent pre-event sessions
@@ -113,7 +113,7 @@ class TestBaselineWindow:
         with_buffer = vol.baseline_vol(returns, anchor, window=10, buffer=5)
         without_buffer = vol.baseline_vol(returns, anchor, window=10, buffer=0)
 
-        # Buffered baseline sees only the quiet regime: returns +-0.005 with
+        # Buffered baseline sees only the quiet days: returns +-0.005 with
         # mean 0 -> sample stdev sqrt(10*2.5e-5/9) = 0.005270463,
         # annualized 0.005270463 * sqrt(252) = 0.08366601
         assert with_buffer == pytest.approx(0.08366600265340756, abs=1e-9)
@@ -158,12 +158,12 @@ class TestRealizedEarningsMove:
 
 class TestJumpRatio:
     def test_four_times_a_normal_day(self) -> None:
-        # An 8% print against a 2% normal day is a 4x move.
+        # An 8% earnings move against a 2% normal day is a 4x move.
         assert vol.jump_ratio(0.08, 0.02) == pytest.approx(4.0, abs=1e-12)
 
     def test_end_to_end_from_prices(self) -> None:
         # 40% annual vol -> expected 1-day = 0.40 / sqrt(252) = 0.0251976315
-        # print takes 200 -> 218 = +9% realized
+        # the report takes 200 -> 218 = +9% realized
         # ratio = 0.09 / 0.0251976315 = 3.5717642699
         expected = vol.expected_one_day_move(0.40)
         realized = vol.realized_earnings_move(200.0, 218.0)
@@ -180,7 +180,7 @@ class TestExcessJumpVariance:
         assert vol.excess_jump_variance(0.08, 0.02) == pytest.approx(0.0060, abs=1e-12)
 
     def test_quiet_print_gives_negative_excess(self) -> None:
-        # A print that moved less than a normal day: 0.01^2 - 0.02^2 = -0.0003
+        # A report that moved less than a normal day: 0.01^2 - 0.02^2 = -0.0003
         assert vol.excess_jump_variance(0.01, 0.02) == pytest.approx(-0.0003, abs=1e-12)
 
     def test_zero_when_move_matches_expectation(self) -> None:

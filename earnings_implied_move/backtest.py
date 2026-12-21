@@ -173,6 +173,8 @@ def run(table: pd.DataFrame, output_dir: Path, path: Path = DEFAULT_STRADDLES) -
 
 
 def main(argv: list[str] | None = None) -> None:
+    from . import readme  # here because readme.py also uses this file
+
     p = argparse.ArgumentParser(description="Test the straddle rule on past reports")
     p.add_argument("--file", type=Path, default=DEFAULT_STRADDLES)
     p.add_argument("--cache-dir", type=Path, default=data.DEFAULT_CACHE_DIR)
@@ -182,7 +184,8 @@ def main(argv: list[str] | None = None) -> None:
         run(pd.DataFrame(), args.output_dir, args.file)
         return
     table = events.build_event_table(data.load_all(cache_dir=args.cache_dir))
-    run(table, args.output_dir, args.file)
+    if run(table, args.output_dir, args.file) is not None and args.output_dir == readme.DEFAULT_OUTPUT_DIR:
+        readme.update()
 
 
 if __name__ == "__main__":

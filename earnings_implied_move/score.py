@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import cards, data, events
+from . import cards, data, events, readme
 
 # Companies sometimes move a report by a few days after a card is written.
 _MAX_DAYS_MOVED = 14
@@ -136,6 +136,8 @@ def run(args: argparse.Namespace) -> None:
 
     cards.write_summary(args.calls_dir)
     print(f"\n{cards.summary_table(cards.read_all(args.calls_dir))}")
+    if args.calls_dir == cards.DEFAULT_CALLS_DIR:
+        readme.update()
 
 
 def main(argv: list[str] | None = None) -> None:

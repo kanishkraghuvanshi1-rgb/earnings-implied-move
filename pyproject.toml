@@ -1,7 +1,7 @@
 [project]
 name = "earnings-implied-move"
 version = "0.1.0"
-description = "Measures how far stocks move on earnings days relative to their normal daily volatility"
+description = "Compares the earnings moves options are pricing with how far stocks actually move"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }

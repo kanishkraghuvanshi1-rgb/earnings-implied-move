@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, backtest, data, events, plots, timing, volatility
+from . import analysis, backtest, data, events, plots, readme, timing, volatility
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 
@@ -79,6 +79,13 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
     plots.plot_average_move(table, args.output_dir / "average_move_by_stock.png")
     backtest.run(table, args.output_dir, args.straddles)
     print(f"\nSaved the tables and charts to {args.output_dir}")
+
+    # The README describes the standard run, so a custom one leaves it alone.
+    usual = parse_args([])
+    if all(getattr(args, k) == getattr(usual, k) for k in vars(usual) if k != "refresh"):
+        readme.update()
+    else:
+        print("This run used custom settings, so README.md was not changed.")
     return table
 
 

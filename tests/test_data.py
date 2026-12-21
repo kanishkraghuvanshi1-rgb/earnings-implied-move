@@ -11,7 +11,7 @@ from earnings_implied_move import data
 def test_local_naive_keeps_wall_clock_across_dst() -> None:
     # The same 16:00 announcement in EST (-05:00) and EDT (-04:00). Both
     # must come back as 16:00 — converting to UTC instead would push them
-    # to 21:00 and 20:00 and could roll a late print onto the next date.
+    # to 21:00 and 20:00 and could push a late report onto the next date.
     idx = pd.Index(["2024-01-30 16:00:00-05:00", "2024-07-30 16:00:00-04:00"])
 
     out = data._to_local_naive(idx)
