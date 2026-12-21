@@ -68,6 +68,9 @@ def render(row: dict, warnings: list[str]) -> str:
         ("Biggest move in the data",
          f"{_pct(row['biggest_move'], sign=True)} on {row['biggest_move_date']}"),
     ]
+    if row.get("priced_reports"):
+        lines.insert(7, ("Moved more than options priced at the time",
+                         f"{row['beat_priced_at_the_time']} of last {row['priced_reports']}"))
     table = "\n".join(f"| {name} | {value} |" for name, value in lines)
     notes = "".join(f"> **Careful:** {w}\n>\n" for w in warnings).removesuffix(">\n")
     return f"""# {row['ticker']} earnings, {row['report_date']}

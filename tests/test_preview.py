@@ -132,6 +132,26 @@ def test_new_card_has_every_section_and_reads_back(tmp_path: Path) -> None:
     assert card.call is None and card.result is None
 
 
+def test_card_shows_past_option_prices_only_when_there_are_some() -> None:
+    line = "Moved more than options priced at the time"
+    assert line not in cards.render(_row(), [])
+    assert f"| {line} | 5 of last 8 |" in cards.render(_row(beat_priced_at_the_time=5, priced_reports=8), [])
+
+
+def test_preview_counts_reports_that_beat_the_price_at_the_time() -> None:
+    prices, earnings, now = _history()
+    report = preview.next_report("AAA", earnings, now)
+    quote = preview.OptionQuote(100.0, report.day + pd.Timedelta(days=1), 100.0, 6.5, False)
+    # The last two reports moved 9% and 10%. Options had priced 9.5% each time.
+    built = events.build_events_for_ticker("AAA", prices, earnings)[-2:]
+    straddles = pd.DataFrame({
+        "ticker": "AAA", "event_date": [e.event_date for e in built],
+        "spot": [e.close_before for e in built], "straddle_price": [e.close_before * 0.095 for e in built],
+    })
+    row = preview.build_preview("AAA", prices, earnings, report, quote, now, straddles)
+    assert (row["beat_priced_at_the_time"], row["priced_reports"]) == (1, 2)
+
+
 def test_existing_card_is_never_overwritten(tmp_path: Path) -> None:
     path, _ = cards.create(_row(), [], tmp_path)
     path.write_text(path.read_text() + "my notes")
@@ -155,7 +175,7 @@ def test_one_bad_stock_does_not_stop_the_others(tmp_path: Path, monkeypatch, cap
     monkeypatch.setattr(preview, "fetch_quote", quote)
     args = preview.argparse.Namespace(
         tickers=["BAD", "AAA"], cards=["AAA"], use_saved=True, cache_dir=tmp_path,
-        output_dir=tmp_path / "output", calls_dir=tmp_path / "calls",
+        straddles=tmp_path / "none.csv", output_dir=tmp_path / "output", calls_dir=tmp_path / "calls",
     )
     rows = preview.run(args, now=now)
     assert [r["ticker"] for r in rows] == ["AAA"]

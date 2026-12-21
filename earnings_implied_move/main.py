@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import analysis, data, events, plots, timing, volatility
+from . import analysis, backtest, data, events, plots, timing, volatility
 
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent.parent / "output"
 
@@ -27,6 +27,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--refresh", action="store_true", help="download new data instead of using saved files")
     p.add_argument("--cache-dir", type=Path, default=data.DEFAULT_CACHE_DIR)
+    p.add_argument("--straddles", type=Path, default=backtest.DEFAULT_STRADDLES,
+                   help="private file of past straddle prices, skipped if missing")
     p.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     return p.parse_args(argv)
 
@@ -75,6 +77,7 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
     plots.plot_jump_ratio_histogram(table, args.output_dir / "jump_ratio_histogram.png")
     plots.plot_ratio_over_time(table, args.output_dir / "jump_ratio_over_time.png")
     plots.plot_average_move(table, args.output_dir / "average_move_by_stock.png")
+    backtest.run(table, args.output_dir, args.straddles)
     print(f"\nSaved the tables and charts to {args.output_dir}")
     return table
 

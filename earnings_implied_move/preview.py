@@ -28,7 +28,7 @@ from pandas.tseries.holiday import (
     sunday_to_monday,
 )
 
-from . import cards, data, events, timing
+from . import backtest, cards, data, events, timing
 from . import volatility as vol
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -158,8 +158,12 @@ def build_preview(
     report: timing.ReportTime,
     quote: OptionQuote,
     now: pd.Timestamp,
+    straddles: pd.DataFrame | None = None,
 ) -> dict:
-    """Every number for one stock's next report."""
+    """Every number for one stock's next report.
+
+    `straddles` is the private file of past option prices, if there is one.
+    """
     history = pd.DataFrame(events.build_events_for_ticker(ticker, prices, earnings))
     baseline = current_baseline(ticker, prices, earnings, now)
     if history.empty or not baseline > 0:
@@ -171,6 +175,8 @@ def build_preview(
     implied = quote.straddle_price / quote.spot
     biggest = history.loc[moves.idxmax()]
     usual_vol = float(history["baseline_vol"].median())
+    past_priced = {} if straddles is None else backtest.moved_more_counts(straddles, history)
+    beat_priced, priced = past_priced.get(ticker, (None, None))
     # Two full sets of 4 are needed to compare them.
     enough = len(moves) >= 8
 
@@ -196,6 +202,8 @@ def build_preview(
         "recent_median_move": float(recent.median()),
         "recent_average_move": float(recent.mean()),
         "recent_above_implied": int((recent > implied).sum()),
+        "beat_priced_at_the_time": beat_priced,
+        "priced_reports": priced,
         "all_reports": len(moves),
         "all_median_move": float(moves.median()),
         "all_average_move": float(moves.mean()),
@@ -254,6 +262,7 @@ def run(args: argparse.Namespace, now: pd.Timestamp | None = None) -> list[dict]
     wanted = [t.upper() for t in args.cards]
     tickers = list(dict.fromkeys([*(t.upper() for t in args.tickers), *wanted]))
 
+    straddles = backtest.load_straddles(args.straddles)
     rows, skipped = [], []
     for ticker in tickers:
         try:
@@ -262,7 +271,7 @@ def run(args: argparse.Namespace, now: pd.Timestamp | None = None) -> list[dict]
             )
             report = next_report(ticker, earnings, now)
             quote = fetch_quote(ticker, report, float(events.clean_close(prices).iloc[-1]))
-            rows.append(build_preview(ticker, prices, earnings, report, quote, now))
+            rows.append(build_preview(ticker, prices, earnings, report, quote, now, straddles))
         except Exception as error:  # noqa: BLE001 - one bad stock shouldn't stop the others
             skipped.append(f"{ticker}: {error or type(error).__name__}")
 
@@ -298,6 +307,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--use-saved", action="store_true", help="use saved prices and dates instead of new ones")
     p.add_argument("--cache-dir", type=Path, default=data.DEFAULT_CACHE_DIR)
     p.add_argument("--output-dir", type=Path, default=ROOT / "output")
+    p.add_argument("--straddles", type=Path, default=backtest.DEFAULT_STRADDLES)
     p.add_argument("--calls-dir", type=Path, default=cards.DEFAULT_CALLS_DIR)
     run(p.parse_args(argv))
 
